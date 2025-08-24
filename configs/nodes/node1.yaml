@@ -1,0 +1,17 @@
+address: "localhost:8081"
+
+raft:
+  node_id: "node1"
+  raft_bind_addr: "localhost:9081"
+  data_dir: "./var/data/node1"
+  bootstrap: true
+  heartbeat_timeout: 1s
+  election_timeout: 1s
+  commit_timeout: 5s
+  max_append_entries: 64
+  follower_nodes:
+    - id: "node2"
+      address: "localhost:9082"
+    - id: "node3"
+      address: "localhost:9083"
+

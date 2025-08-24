@@ -1,0 +1,320 @@
+syntax = "proto3";
+
+package minFS.metaserver;
+
+// 为 Go 语言生成代码时，指定包的导入路径
+option go_package = "/metaserver";
+
+// 服务定义
+service MetaServerService {
+
+    // =================================================
+    // 1. 命名空间与元数据操作 (Namespace & Metadata Operations)
+    // =================================================
+
+    // @brief 创建目录 (对应客户端的 EFileSystem构造函数)
+    // @desc 在文件系统中创建一个新的命名空间。这是一个原子操作。
+    rpc CreateNamespace(CreateNamespaceRequest) returns (CreateNamespaceResponse);
+
+    // @brief 创建目录 (对应客户端的 mkdir)
+    // @desc 在文件系统中创建一个新的目录。这是一个原子操作。
+    rpc Mkdir(MkdirRequest) returns (MkdirResponse);
+
+    // @brief 创建一个空文件 (对应客户端的 create)
+    // @desc 在命名空间中预先创建一个文件的 Inode。
+    //       此操作成功后，客户端才能通过 AllocateBlock 和 CommitWrite 流程写入数据。
+    rpc CreateFile(CreateFileRequest) returns (CreateFileResponse);
+
+    // @brief 删除文件或目录 (对应客户端的 delete)
+    // @desc 这是一个逻辑删除操作。MetaServer 将文件标记为删除，并异步通知 DataServer 回收空间。
+    rpc Delete(DeleteRequest) returns (DeleteResponse);
+
+    // @brief 获取单个文件或目录的属性 (对应客户端的 getFileStats)
+    rpc GetFileStats(GetFileStatsRequest) returns (GetFileStatsResponse);
+
+    // @brief 列出目录下的文件和子目录属性 (对应客户端的 listFileStats)
+    rpc ListFileStats(ListFileStatsRequest) returns (ListFileStatsResponse);
+
+
+    // =================================================
+    // 2. 文件写入流程支持 (File Write Flow Support)
+    // =================================================
+
+    // @brief 为新的数据块分配写入方案 (对应 FSOutputStream 的内部调用)
+    // @desc 客户端在每准备写入一个新的数据块 (Chunk) 时调用此接口。
+    //       MetaServer会根据申请的size判断小文件与大文件，如果是大文件会返回blockid
+    //       该BlockID 只有在 CommitWrite 时才会被正式关联到文件。
+    rpc GetBlockWritePlan(GetBlockWritePlanRequest) returns (GetBlockWritePlanResponse);
+
+    // @brief 提交并完成文件写入 (对应 FSOutputStream.close() 的最终调用)
+    // @desc 客户端在所有数据块都成功写入 DataServer 后，调用此接口来最终确认文件。
+    //       MetaServer 收到后，会将文件的元数据（最终大小、Block列表）持久化。
+    //       注意: 该接口必须被串行调用 (即接到响应后才能进行下一次提交) ，BlockID会以追加的顺序关联到文件。
+    rpc CommitWrite(CommitWriteRequest) returns (CommitWriteResponse);
+
+    // @brief 写入小文件（支持小文件优化）
+    // @desc 对于小于1KB的小文件，客户端可以直接调用此接口将文件内容内联存储在元数据中。
+    //       这种方式避免了DataServer的访问开销，提高了小文件写入性能。
+    rpc WriteSmallFile(WriteSmallFileRequest) returns (WriteSmallFileResponse);
+
+
+    // =================================================
+    // 3. 文件读取流程支持 (File Read Flow Support)
+    // =================================================
+
+    // @brief 获取文件的读取方案 (对应客户端的 open)
+    // @desc 客户端打开文件时调用此接口，获取文件的完整读取信息。
+    //       MetaServer 会处理小文件优化，可能直接返回数据。
+    rpc GetReadPlan(GetReadPlanRequest) returns (GetReadPlanResponse);
+
+    // =================================================
+    // 4. 其他辅助操作 (Other Auxiliary Operations)
+    // =================================================
+
+    rpc GetClusterInfo(Empty) returns (ClusterInfoResponse);
+}
+
+
+// Status 定义了所有业务操作可能返回的状态
+enum Status {
+    // ---------------------------------
+    // 通用成功与失败 (General Codes)
+    // ---------------------------------
+    OK = 0;                               // 操作成功完成
+    ERROR_UNKNOWN = 1;                    // 未知的服务端内部错误
+    ERROR_NOT_LEADER = 2;                 // 当前 MetaServer 节点不是 Leader，客户端应根据响应中提供的 Leader 地址重试
+    ERROR_SYSTEM_UNAVAILABLE = 3;         // 系统暂时不可用（例如，正在初始化或没有足够的 DataServer），请稍后重试
+
+    // ---------------------------------
+    // 路径与命名空间相关 (Path & Namespace)
+    // ---------------------------------
+    ERROR_PATH_NOT_FOUND = 101;           // 指定的文件或目录不存在
+    ERROR_PATH_ALREADY_EXISTS = 102;      // 尝试创建已存在的文件或目录
+    ERROR_PARENT_PATH_NOT_FOUND = 103;    // 父目录不存在
+    ERROR_NOT_A_DIRECTORY = 104;          // 尝试对一个文件执行目录操作 (如 ListFileStats)
+    ERROR_IS_A_DIRECTORY = 105;           // 尝试对一个目录执行文件操作 (如 GetReadPlan)
+    ERROR_DIRECTORY_NOT_EMPTY = 106;      // 尝试删除一个非空的目录
+
+    // ---------------------------------
+    // 文件写入流程相关 (Write Flow)
+    // ---------------------------------
+    ERROR_NO_AVAILABLE_DATASERVERS = 201; // 没有足够的可用 DataServer 来为数据块分配副本
+    ERROR_FILE_FINALIZED = 202;           // 尝试对一个已提交 (closed) 的文件进行写入操作
+    ERROR_BLOCK_MISMATCH = 203;           // CommitWrite 时，客户端提供的 Block 列表与服务端记录不一致
+
+    // ---------------------------------
+    // 文件读取流程相关 (Read Flow)
+    // ---------------------------------
+    ERROR_CHECKSUM_MISMATCH = 301;        // 文件读取时，数据块校验失败
+}
+
+// 文件类型枚举
+enum FileType {
+    UNKNOWN = 0;
+    VOLUME = 1;
+    FILE = 2;
+    DIRECTORY = 3;
+}
+
+// 空消息
+message Empty {}
+
+// 文件或目录的元数据信息 (对应 Client SDK 3.2.2 StatInfo)
+message StatInfo {
+    string path = 1;         // 完整路径
+    FileType type = 2;       // 类型 (文件或目录)
+    uint64 size = 3;          // 文件大小 (目录为 0)
+    int64 mod_time = 4;      // 最后修改时间 (Unix timestamp)
+}
+
+// DataServer 节点信息
+message DataServerInfo {
+    // DataServer 的地址 ip:port
+    string address = 1;
+}
+
+// MetaServer 节点信息
+message MetaServerInfo{
+    // MetaServer 的地址 ip:port
+    string address = 1;
+}
+
+// ----------------------------------------------------------------
+// RPC 消息定义 (RPC Message Definitions)
+// ----------------------------------------------------------------
+
+// 创建命名空间请求
+message CreateNamespaceRequest {
+    // 要创建的命名空间
+    string namespace = 1;
+}
+message CreateNamespaceResponse {
+    // 成功则返回 OK，失败则返回相应的错误状态
+    Status status = 1;
+}
+
+// Mkdir
+message MkdirRequest {
+    string path = 1; // 要创建的目录路径
+}
+message MkdirResponse {
+    Status status = 1; // 成功则返回 OK，失败则返回相应的错误状态
+} // 成功则返回空，失败则返回 gRPC 错误
+
+// Delete
+message DeleteRequest {
+    string path = 1; // 要删除的文件或目录路径
+}
+message DeleteResponse {
+    Status status = 1; // 成功则返回 OK，失败则返回相应的错误状态
+}
+
+// ListFileStats
+message ListFileStatsRequest {
+    string path = 1; // 要列出内容的目录路径
+}
+message ListFileStatsResponse {
+    Status status = 1; // 成功则返回 OK，失败则返回相应的错误状态
+    repeated StatInfo stats = 2; // 目录下的所有文件和子目录的属性列表
+}
+
+// GetFileStats
+message GetFileStatsRequest {
+    string path = 1; // 要获取属性的文件或目录路径
+}
+message GetFileStatsResponse {
+    Status status = 1; // 成功则返回 OK，失败则返回相应的错误状态
+    StatInfo stat = 2; // 单个文件或目录的属性
+}
+
+// CreateFile
+message CreateFileRequest {
+    string path = 1; // 要创建的文件的路径
+}
+message CreateFileResponse {
+    Status status = 1; // 成功则返回 OK，失败则返回相应的错误状态
+    StatInfo stat = 2; // 创建后的文件属性
+}
+
+// GetBlockWritePlan
+message GetBlockWritePlanRequest {
+    string path = 1;          // 正在写入的文件路径
+    uint64 size = 2;          // 本次请求写入的数据大小 (字节)
+}
+message GetBlockWritePlanResponse {
+    // 成功则返回 OK，失败则返回相应的错误状态
+    Status status = 1;
+    // 返回新块的 ID、三个副本位置以及指定的主副本
+    repeated BlockWritePlan plan = 2;
+    // 是否为小文件优化.如果为小文件优化，则plan返回空数组
+    bool is_small_file = 3;
+}
+
+// 小文件内联写入请求
+message InlineWriteRequest {
+    // 文件大小（字节）
+    uint64 file_size = 1;
+    // 建议的最大内联数据大小（通常为1KB）
+    uint64 max_inline_size = 2;
+}
+
+// 用于封装 repeated BlockWritePlan，以便在 oneof 中使用
+message BlockWritePlans {
+    repeated BlockWritePlan plans = 1;
+}
+message BlockWritePlan {
+    // 新分配的块 ID
+    string block_id = 1;
+    // 三个副本的存储位置
+    repeated DataServerInfo replicas = 2;
+    // Block的长度
+    uint64 length = 3;
+    // 注意: 在本次申请的数据中的偏移量
+    uint64 offset = 4;
+}
+
+// CommitWrite
+message CommitBlockInfo {
+    // 数据块的唯一 ID
+    string block_id = 1;
+    // 副本位置
+    repeated DataServerInfo replicas = 2;
+    // 数据块的校验和 (CRC32)
+    uint32 checksum = 3;
+    // 数据块的大小 (字节)
+    uint64 size = 4;
+}
+message CommitWriteRequest {
+    // 最终确认写入的文件路径
+    string path = 1;
+    // 本次提交的追加数据大小 (字节)
+    uint64 append_size = 2;
+    // 本次提交的所有 BlockMeta 列表
+    repeated CommitBlockInfo blocks = 3;
+}
+message CommitWriteResponse {
+    Status status = 1; // 成功则返回 OK，失败则返回相应的错误状态
+}
+
+// WriteSmallFile 写入小文件请求
+message WriteSmallFileRequest {
+    // 要写入的文件路径
+    string path = 1;
+    // 文件内容（直接内联存储）
+    bytes data = 2;
+    // 数据的校验和 (CRC32)
+    uint32 checksum = 3;
+}
+
+// WriteSmallFile 写入小文件响应
+message WriteSmallFileResponse {
+    Status status = 1; // 成功则返回 OK，失败则返回相应的错误状态
+}
+
+// GetReadPlan
+message GetReadPlanRequest {
+    string path = 1; // 要读取的文件的路径
+}
+message GetReadPlanResponse {
+    // 成功则返回 OK，失败则返回相应的错误状态
+    Status status = 1;
+    // 使用 oneof 实现小文件优化 (MetaServer 需求 3.1.3)
+    oneof ReadResult {
+        // 对于大文件，返回块的读取计划
+        BlockReadPlans large_file_plan = 2;
+        // 对于小文件，直接返回内联数据
+        bytes inline_data = 3;
+    }
+}
+// BlockReadPlan 定义一个数据块的读取计划
+message BlockReadPlan {
+    // 全局唯一的数据块 ID
+    string block_id = 1;
+    // 存储该块的所有 DataServer 副本位置
+    repeated DataServerInfo locations = 2;
+    // 该块的持久化校验和 (CRC32)，在读取方案中提供
+    string checksum = 3;
+}
+// 用于封装 repeated BlockReadPlan，以便在 oneof 中使用
+message BlockReadPlans {
+    repeated BlockReadPlan blocks = 1;
+}
+
+// DataServerProfile 定义了 DataServer 的状态信息
+message DataServerProfile {
+    string address = 1; // DataServer 的地址 ip:port
+    uint64 total_capacity = 2; // 总容量 (字节)
+    uint64 use_capacity = 3;   // 已使用容量 (字节)
+    uint64 block_count = 4;    // 当前存储的数据块数量
+}
+
+// ClusterInfoResponse 定义了集群信息的响应
+message ClusterInfoResponse {
+    Status status = 1; // 成功则返回 OK，失败则返回相应的错误状态
+    // 主 MetaServer 信息
+    MetaServerInfo master_meta_server = 2;
+    // 集群中的从 MetaServer 信息
+    repeated MetaServerInfo slave_meta_servers = 3;
+    // 集群中的所有 DataServer 信息
+    repeated DataServerProfile data_servers = 4;
+}

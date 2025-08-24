@@ -1,0 +1,122 @@
+syntax = "proto3";
+
+// 定义包名，有助于在不同语言中生成代码时避免命名冲突
+package minFS.dataserver;
+
+option go_package = "/dataserver";
+
+// DataServerService 定义了 DataServer 提供的所有 gRPC 接口
+service DataServerService {
+    // 接口 1: 由 Client 调用，用于流水线写入的主副本
+    // 客户端首先发送包含元数据的请求，然后流式传输数据块
+    rpc WriteBlock(stream BlockWriteRequest) returns (BlockWriteResponse);
+
+    // 接口 2: 由主副本 DataServer 调用，用于向从副本转发数据
+    // 同样使用流式传输以支持大数据块
+    rpc ForwardBlock(stream BlockForwardRequest) returns (BlockForwardResponse);
+
+    // 接口 3: 由 MetaServer 调用，用于指令一个健康的副本将数据块复制到新节点
+    // 用于副本修复或数据均衡
+    // 调用该接口后，由指定的dataserver调用ForwardBlock将本节点的数据块转发到目标节点
+    rpc ReplicateBlock(ReplicateBlockRequest) returns (ReplicateBlockResponse);
+
+    // 接口 4: 由 Client 调用，用于读取数据块
+    // 使用流式响应以高效传输数据
+    rpc ReadBlock(ReadBlockRequest) returns (stream ReadBlockResponse);
+
+    // 接口 5: 由 MetaServer 调用，用于在文件删除后，异步地逻辑删除数据块
+    rpc DeleteBlockLogically(DeleteBlockRequest) returns (DeleteBlockResponse);
+
+    // 接口 6: 由 MetaServer 调用，用于查询当前 DataServer 的状态
+    rpc GetDataServerStatus(Empty) returns (DataServerStatusResponse);
+}
+
+// 通用的状态枚举，用于响应消息
+enum Status {
+    SUCCESS = 0;
+    FAILED = 1;
+}
+
+// 空消息定义
+message Empty {}
+
+// --- 数据块元数据定义 ---
+message BlockMetadata {
+    // 由 MetaServer 分配的全局唯一 BlockID
+    string block_id = 1;
+    // 数据块的校验和 (CRC32)
+    string checksum = 3;                    
+    // 文件路径，用于关联数据块
+    string file_path = 4; 
+}
+
+// --- WriteBlock 接口的消息定义 (优化后) ---
+
+// 新增一个用于承载头部信息的消息
+message WriteBlockHeader {
+    BlockMetadata metadata = 1;
+    repeated string replica_locations = 2;
+}
+
+message BlockWriteRequest {
+    oneof payload {
+        WriteBlockHeader header = 1; // 用于流的第一个消息
+        bytes data_packet = 2;       // 用于后续所有消息
+    }
+}
+
+message BlockWriteResponse {
+    Status status = 1;
+}
+
+// --- ForwardBlock 接口的消息定义 (优化后) ---
+message BlockForwardRequest {
+    oneof payload {
+        BlockMetadata metadata = 1; // 用于流的第一个消息
+        bytes data_packet = 2;      // 用于后续所有消息
+    }
+}
+
+message BlockForwardResponse {
+    Status status = 1;
+}
+
+// --- ReplicateBlock 接口的消息定义 ---
+message ReplicateBlockRequest {
+    string block_id = 1;
+    string target_address = 2; // 目标 DataServer 的 "IP:Port" 地址
+}
+
+message ReplicateBlockResponse {
+    Status status = 1;
+}
+
+// --- ReadBlock 接口的消息定义 ---
+message ReadBlockRequest {
+    string block_id = 1;
+}
+
+message ReadBlockResponse {
+    bytes data_packet = 1;
+    BlockMetadata metadata = 2; // 包含数据块的元数据，例如 BlockID、存储位置等
+}
+
+// --- DeleteBlockLogically 接口的消息定义 ---
+message DeleteBlockRequest {
+    repeated string block_id = 1;
+}
+
+message DeleteBlockResponse {
+    Status status = 1;
+}
+
+// --- GetDataServerStatus 接口的消息定义 ---
+message DataServerStatusResponse{
+    Status status = 1;
+    // 总存储空间 (字节)
+    uint64 capacity = 2;
+    // 已使用空间 (字节)
+    uint64 use_capacity = 3;
+    // 当前存储的数据块数量
+    uint64 block_count = 4;
+}

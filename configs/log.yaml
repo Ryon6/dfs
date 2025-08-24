@@ -1,0 +1,12 @@
+level: debug
+outputPaths: ["stdout"]
+errorOutputPaths: []
+encoding: console
+development_mode: true
+disableCaller: true
+disableStacktrace: true
+rotation:
+  maxSize: 1
+  maxBackups: 10
+  maxAge: 10
+  compress: true

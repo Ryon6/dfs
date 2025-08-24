@@ -1,0 +1,11 @@
+address: "localhost:8083"
+
+raft:
+  node_id: "node3"
+  raft_bind_addr: "localhost:9083"
+  data_dir: "./var/data/node3"
+  bootstrap: false
+  heartbeat_timeout: 1s
+  election_timeout: 1s
+  commit_timeout: 5s
+  max_append_entries: 64
