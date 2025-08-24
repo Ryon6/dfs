@@ -9,7 +9,6 @@ import (
 	"minfs/internal/metaserver/types"
 	"minfs/pkg/logger"
 
-	"path/filepath"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -73,61 +72,52 @@ func (mm *MetadataManager) ApplyCreateNamespaceCommand(cmd *types.CreateNamespac
 
 // ApplyCreateFileCommand 应用创建文件指令
 func (mm *MetadataManager) ApplyCreateFileCommand(cmd *types.CreateFileCommand) ApplyFuture {
-	applog := mm.applog.With(logger.String("method", "ApplyCreateFileCommand"), logger.String("namespace", cmd.Namespace), logger.String("path", cmd.Path))
+	applog := mm.applog.With(
+		logger.String("method", "ApplyCreateFileCommand"),
+		logger.String("namespace", cmd.Namespace),
+		logger.String("path", cmd.Path))
 
 	// 检查命名空间是否存在
 	val, ok := mm.namespaces.Load(cmd.Namespace)
 	var ns *Namespace
 	if !ok {
-		// 只有当路径是根目录下的文件时才自动创建命名空间
-		if isRootPath(cmd.Path, false) {
-			applog.Info("命名空间不存在，正在自动创建命名空间", logger.String("namespace", cmd.Namespace))
-			ns = NewNamespace(cmd.Namespace, cmd.CreateTime)
-			mm.namespaces.Store(cmd.Namespace, ns)
-		} else {
-			applog.Error("命名空间不存在", logger.String("namespace", cmd.Namespace))
-			return ApplyFuture{Error: ErrNamespaceNotFound}
-		}
+		applog.Error("命名空间不存在")
+		return ApplyFuture{Error: ErrNamespaceNotFound}
 	} else {
 		ns = val.(*Namespace)
 	}
 
 	if err := ns.CreateFile(cmd.Path, cmd.CreateTime, cmd.ModifyTime); err != nil {
-		applog.Error("创建文件失败", logger.String("path", cmd.Path), logger.Error(err))
+		applog.Error("创建文件失败", logger.Error(err))
 		return ApplyFuture{Error: err}
 	}
 
-	applog.Info("创建文件成功", logger.String("path", cmd.Path))
+	applog.Info("创建文件成功")
 	return ApplyFuture{Error: nil}
 }
 
 // ApplyCreateDirectoryCommand 应用创建目录指令
 func (mm *MetadataManager) ApplyCreateDirectoryCommand(cmd *types.CreateDirectoryCommand) ApplyFuture {
-	applog := mm.applog.With(logger.String("method", "ApplyCreateDirectoryCommand"), logger.String("namespace", cmd.Namespace), logger.String("path", cmd.Path))
+	applog := mm.applog.With(logger.String("method", "ApplyCreateDirectoryCommand"),
+		logger.String("namespace", cmd.Namespace),
+		logger.String("path", cmd.Path))
 
 	// 检查命名空间是否存在
 	val, ok := mm.namespaces.Load(cmd.Namespace)
 	var ns *Namespace
 	if !ok {
-		// 当路径是根目录下的目录时自动创建命名空间
-		if isRootPath(cmd.Path, true) {
-			applog.Info("命名空间不存在，正在自动创建命名空间", logger.String("namespace", cmd.Namespace))
-			ns = NewNamespace(cmd.Namespace, cmd.CreateTime)
-			mm.namespaces.Store(cmd.Namespace, ns)
-		} else {
-			applog.Error("命名空间不存在", logger.String("namespace", cmd.Namespace))
-			return ApplyFuture{Error: ErrNamespaceNotFound}
-		}
+		applog.Error("命名空间不存在")
+		return ApplyFuture{Error: ErrNamespaceNotFound}
 	} else {
 		ns = val.(*Namespace)
 	}
 
 	if err := ns.CreateDirectory(cmd.Path, cmd.CreateTime, cmd.ModifyTime); err != nil {
-		applog.Error("创建目录失败", logger.String("path", cmd.Path), logger.Error(err))
+		applog.Error("创建目录失败", logger.Error(err))
 		return ApplyFuture{Error: err}
 	}
 
-	applog.Info("创建目录成功", logger.String("path", cmd.Path))
+	applog.Info("创建目录成功")
 	return ApplyFuture{Error: nil}
 }
 
@@ -958,26 +948,6 @@ func buildPath(parent, name string) string {
 		return "/" + name
 	}
 	return parent + "/" + name
-}
-
-// isRootPath 判断路径是否是根目录下的路径
-// treatRootAsResult 参数决定如何处理根目录路径：
-// - true: 根目录路径返回 true
-// - false: 根目录路径返回 false
-func isRootPath(path string, treatRootAsResult bool) bool {
-	// 规范化路径
-	cleanedPath := filepath.Clean(path)
-
-	// 如果路径是根目录，根据参数决定返回值
-	if cleanedPath == "/" {
-		return treatRootAsResult
-	}
-
-	// 获取父目录
-	parent := filepath.Dir(cleanedPath)
-
-	// 如果父目录是根目录，则是根目录下的路径
-	return parent == "/"
 }
 
 // ===== 快照相关方法 =====
