@@ -46,7 +46,6 @@ const (
 	// ---------------------------------
 	Status_ERROR_NO_AVAILABLE_DATASERVERS Status = 201 // 没有足够的可用 DataServer 来为数据块分配副本
 	Status_ERROR_FILE_FINALIZED           Status = 202 // 尝试对一个已提交 (closed) 的文件进行写入操作
-	Status_ERROR_BLOCK_MISMATCH           Status = 203 // CommitWrite 时，客户端提供的 Block 列表与服务端记录不一致
 	// ---------------------------------
 	// 文件读取流程相关 (Read Flow)
 	// ---------------------------------
@@ -68,7 +67,6 @@ var (
 		106: "ERROR_DIRECTORY_NOT_EMPTY",
 		201: "ERROR_NO_AVAILABLE_DATASERVERS",
 		202: "ERROR_FILE_FINALIZED",
-		203: "ERROR_BLOCK_MISMATCH",
 		301: "ERROR_CHECKSUM_MISMATCH",
 	}
 	Status_value = map[string]int32{
@@ -84,7 +82,6 @@ var (
 		"ERROR_DIRECTORY_NOT_EMPTY":      106,
 		"ERROR_NO_AVAILABLE_DATASERVERS": 201,
 		"ERROR_FILE_FINALIZED":           202,
-		"ERROR_BLOCK_MISMATCH":           203,
 		"ERROR_CHECKSUM_MISMATCH":        301,
 	}
 )
@@ -206,20 +203,77 @@ func (*Empty) Descriptor() ([]byte, []int) {
 	return file_api_metaserver_proto_rawDescGZIP(), []int{0}
 }
 
+// 文件或目录的路径
+type PathInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Namespace     string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PathInfo) Reset() {
+	*x = PathInfo{}
+	mi := &file_api_metaserver_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PathInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PathInfo) ProtoMessage() {}
+
+func (x *PathInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_api_metaserver_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PathInfo.ProtoReflect.Descriptor instead.
+func (*PathInfo) Descriptor() ([]byte, []int) {
+	return file_api_metaserver_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *PathInfo) GetNamespace() string {
+	if x != nil {
+		return x.Namespace
+	}
+	return ""
+}
+
+func (x *PathInfo) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
 // 文件或目录的元数据信息 (对应 Client SDK 3.2.2 StatInfo)
 type StatInfo struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`                                 // 完整路径
-	Type          FileType               `protobuf:"varint,2,opt,name=type,proto3,enum=minFS.metaserver.FileType" json:"type,omitempty"` // 类型 (文件或目录)
-	Size          uint64                 `protobuf:"varint,3,opt,name=size,proto3" json:"size,omitempty"`                                // 文件大小 (目录为 0)
-	ModTime       int64                  `protobuf:"varint,4,opt,name=mod_time,json=modTime,proto3" json:"mod_time,omitempty"`           // 最后修改时间 (Unix timestamp)
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 完整路径
+	PathInfo *PathInfo `protobuf:"bytes,1,opt,name=path_info,json=pathInfo,proto3" json:"path_info,omitempty"`
+	// 类型 (文件或目录)
+	Type FileType `protobuf:"varint,2,opt,name=type,proto3,enum=minFS.metaserver.FileType" json:"type,omitempty"`
+	// 文件大小 (目录为 0)
+	Size uint64 `protobuf:"varint,3,opt,name=size,proto3" json:"size,omitempty"`
+	// 最后修改时间 (Unix timestamp)
+	ModTime       int64 `protobuf:"varint,4,opt,name=mod_time,json=modTime,proto3" json:"mod_time,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StatInfo) Reset() {
 	*x = StatInfo{}
-	mi := &file_api_metaserver_proto_msgTypes[1]
+	mi := &file_api_metaserver_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -231,7 +285,7 @@ func (x *StatInfo) String() string {
 func (*StatInfo) ProtoMessage() {}
 
 func (x *StatInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[1]
+	mi := &file_api_metaserver_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -244,14 +298,14 @@ func (x *StatInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatInfo.ProtoReflect.Descriptor instead.
 func (*StatInfo) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{1}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *StatInfo) GetPath() string {
+func (x *StatInfo) GetPathInfo() *PathInfo {
 	if x != nil {
-		return x.Path
+		return x.PathInfo
 	}
-	return ""
+	return nil
 }
 
 func (x *StatInfo) GetType() FileType {
@@ -286,7 +340,7 @@ type DataServerInfo struct {
 
 func (x *DataServerInfo) Reset() {
 	*x = DataServerInfo{}
-	mi := &file_api_metaserver_proto_msgTypes[2]
+	mi := &file_api_metaserver_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -298,7 +352,7 @@ func (x *DataServerInfo) String() string {
 func (*DataServerInfo) ProtoMessage() {}
 
 func (x *DataServerInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[2]
+	mi := &file_api_metaserver_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -311,7 +365,7 @@ func (x *DataServerInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DataServerInfo.ProtoReflect.Descriptor instead.
 func (*DataServerInfo) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{2}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *DataServerInfo) GetAddress() string {
@@ -332,7 +386,7 @@ type MetaServerInfo struct {
 
 func (x *MetaServerInfo) Reset() {
 	*x = MetaServerInfo{}
-	mi := &file_api_metaserver_proto_msgTypes[3]
+	mi := &file_api_metaserver_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -344,7 +398,7 @@ func (x *MetaServerInfo) String() string {
 func (*MetaServerInfo) ProtoMessage() {}
 
 func (x *MetaServerInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[3]
+	mi := &file_api_metaserver_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -357,7 +411,7 @@ func (x *MetaServerInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetaServerInfo.ProtoReflect.Descriptor instead.
 func (*MetaServerInfo) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{3}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *MetaServerInfo) GetAddress() string {
@@ -378,7 +432,7 @@ type CreateNamespaceRequest struct {
 
 func (x *CreateNamespaceRequest) Reset() {
 	*x = CreateNamespaceRequest{}
-	mi := &file_api_metaserver_proto_msgTypes[4]
+	mi := &file_api_metaserver_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -390,7 +444,7 @@ func (x *CreateNamespaceRequest) String() string {
 func (*CreateNamespaceRequest) ProtoMessage() {}
 
 func (x *CreateNamespaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[4]
+	mi := &file_api_metaserver_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -403,7 +457,7 @@ func (x *CreateNamespaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateNamespaceRequest.ProtoReflect.Descriptor instead.
 func (*CreateNamespaceRequest) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{4}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CreateNamespaceRequest) GetNamespace() string {
@@ -423,7 +477,7 @@ type CreateNamespaceResponse struct {
 
 func (x *CreateNamespaceResponse) Reset() {
 	*x = CreateNamespaceResponse{}
-	mi := &file_api_metaserver_proto_msgTypes[5]
+	mi := &file_api_metaserver_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -435,7 +489,7 @@ func (x *CreateNamespaceResponse) String() string {
 func (*CreateNamespaceResponse) ProtoMessage() {}
 
 func (x *CreateNamespaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[5]
+	mi := &file_api_metaserver_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -448,7 +502,7 @@ func (x *CreateNamespaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateNamespaceResponse.ProtoReflect.Descriptor instead.
 func (*CreateNamespaceResponse) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{5}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CreateNamespaceResponse) GetStatus() Status {
@@ -460,15 +514,16 @@ func (x *CreateNamespaceResponse) GetStatus() Status {
 
 // Mkdir
 type MkdirRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"` // 要创建的目录路径
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 完整路径
+	PathInfo      *PathInfo `protobuf:"bytes,1,opt,name=path_info,json=pathInfo,proto3" json:"path_info,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MkdirRequest) Reset() {
 	*x = MkdirRequest{}
-	mi := &file_api_metaserver_proto_msgTypes[6]
+	mi := &file_api_metaserver_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -480,7 +535,7 @@ func (x *MkdirRequest) String() string {
 func (*MkdirRequest) ProtoMessage() {}
 
 func (x *MkdirRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[6]
+	mi := &file_api_metaserver_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -493,14 +548,14 @@ func (x *MkdirRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MkdirRequest.ProtoReflect.Descriptor instead.
 func (*MkdirRequest) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{6}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{7}
 }
 
-func (x *MkdirRequest) GetPath() string {
+func (x *MkdirRequest) GetPathInfo() *PathInfo {
 	if x != nil {
-		return x.Path
+		return x.PathInfo
 	}
-	return ""
+	return nil
 }
 
 type MkdirResponse struct {
@@ -512,7 +567,7 @@ type MkdirResponse struct {
 
 func (x *MkdirResponse) Reset() {
 	*x = MkdirResponse{}
-	mi := &file_api_metaserver_proto_msgTypes[7]
+	mi := &file_api_metaserver_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -524,7 +579,7 @@ func (x *MkdirResponse) String() string {
 func (*MkdirResponse) ProtoMessage() {}
 
 func (x *MkdirResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[7]
+	mi := &file_api_metaserver_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -537,7 +592,7 @@ func (x *MkdirResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MkdirResponse.ProtoReflect.Descriptor instead.
 func (*MkdirResponse) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{7}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *MkdirResponse) GetStatus() Status {
@@ -549,15 +604,16 @@ func (x *MkdirResponse) GetStatus() Status {
 
 // Delete
 type DeleteRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"` // 要删除的文件或目录路径
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 完整路径
+	PathInfo      *PathInfo `protobuf:"bytes,1,opt,name=path_info,json=pathInfo,proto3" json:"path_info,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DeleteRequest) Reset() {
 	*x = DeleteRequest{}
-	mi := &file_api_metaserver_proto_msgTypes[8]
+	mi := &file_api_metaserver_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -569,7 +625,7 @@ func (x *DeleteRequest) String() string {
 func (*DeleteRequest) ProtoMessage() {}
 
 func (x *DeleteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[8]
+	mi := &file_api_metaserver_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -582,14 +638,14 @@ func (x *DeleteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRequest.ProtoReflect.Descriptor instead.
 func (*DeleteRequest) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{8}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{9}
 }
 
-func (x *DeleteRequest) GetPath() string {
+func (x *DeleteRequest) GetPathInfo() *PathInfo {
 	if x != nil {
-		return x.Path
+		return x.PathInfo
 	}
-	return ""
+	return nil
 }
 
 type DeleteResponse struct {
@@ -601,7 +657,7 @@ type DeleteResponse struct {
 
 func (x *DeleteResponse) Reset() {
 	*x = DeleteResponse{}
-	mi := &file_api_metaserver_proto_msgTypes[9]
+	mi := &file_api_metaserver_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -613,7 +669,7 @@ func (x *DeleteResponse) String() string {
 func (*DeleteResponse) ProtoMessage() {}
 
 func (x *DeleteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[9]
+	mi := &file_api_metaserver_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -626,7 +682,7 @@ func (x *DeleteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteResponse.ProtoReflect.Descriptor instead.
 func (*DeleteResponse) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{9}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DeleteResponse) GetStatus() Status {
@@ -638,15 +694,16 @@ func (x *DeleteResponse) GetStatus() Status {
 
 // ListFileStats
 type ListFileStatsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"` // 要列出内容的目录路径
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 完整路径
+	PathInfo      *PathInfo `protobuf:"bytes,1,opt,name=path_info,json=pathInfo,proto3" json:"path_info,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListFileStatsRequest) Reset() {
 	*x = ListFileStatsRequest{}
-	mi := &file_api_metaserver_proto_msgTypes[10]
+	mi := &file_api_metaserver_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -658,7 +715,7 @@ func (x *ListFileStatsRequest) String() string {
 func (*ListFileStatsRequest) ProtoMessage() {}
 
 func (x *ListFileStatsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[10]
+	mi := &file_api_metaserver_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -671,14 +728,14 @@ func (x *ListFileStatsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFileStatsRequest.ProtoReflect.Descriptor instead.
 func (*ListFileStatsRequest) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{10}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{11}
 }
 
-func (x *ListFileStatsRequest) GetPath() string {
+func (x *ListFileStatsRequest) GetPathInfo() *PathInfo {
 	if x != nil {
-		return x.Path
+		return x.PathInfo
 	}
-	return ""
+	return nil
 }
 
 type ListFileStatsResponse struct {
@@ -691,7 +748,7 @@ type ListFileStatsResponse struct {
 
 func (x *ListFileStatsResponse) Reset() {
 	*x = ListFileStatsResponse{}
-	mi := &file_api_metaserver_proto_msgTypes[11]
+	mi := &file_api_metaserver_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -703,7 +760,7 @@ func (x *ListFileStatsResponse) String() string {
 func (*ListFileStatsResponse) ProtoMessage() {}
 
 func (x *ListFileStatsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[11]
+	mi := &file_api_metaserver_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -716,7 +773,7 @@ func (x *ListFileStatsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFileStatsResponse.ProtoReflect.Descriptor instead.
 func (*ListFileStatsResponse) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{11}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListFileStatsResponse) GetStatus() Status {
@@ -735,15 +792,16 @@ func (x *ListFileStatsResponse) GetStats() []*StatInfo {
 
 // GetFileStats
 type GetFileStatsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"` // 要获取属性的文件或目录路径
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 完整路径
+	PathInfo      *PathInfo `protobuf:"bytes,1,opt,name=path_info,json=pathInfo,proto3" json:"path_info,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetFileStatsRequest) Reset() {
 	*x = GetFileStatsRequest{}
-	mi := &file_api_metaserver_proto_msgTypes[12]
+	mi := &file_api_metaserver_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -755,7 +813,7 @@ func (x *GetFileStatsRequest) String() string {
 func (*GetFileStatsRequest) ProtoMessage() {}
 
 func (x *GetFileStatsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[12]
+	mi := &file_api_metaserver_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -768,14 +826,14 @@ func (x *GetFileStatsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFileStatsRequest.ProtoReflect.Descriptor instead.
 func (*GetFileStatsRequest) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{12}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{13}
 }
 
-func (x *GetFileStatsRequest) GetPath() string {
+func (x *GetFileStatsRequest) GetPathInfo() *PathInfo {
 	if x != nil {
-		return x.Path
+		return x.PathInfo
 	}
-	return ""
+	return nil
 }
 
 type GetFileStatsResponse struct {
@@ -788,7 +846,7 @@ type GetFileStatsResponse struct {
 
 func (x *GetFileStatsResponse) Reset() {
 	*x = GetFileStatsResponse{}
-	mi := &file_api_metaserver_proto_msgTypes[13]
+	mi := &file_api_metaserver_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -800,7 +858,7 @@ func (x *GetFileStatsResponse) String() string {
 func (*GetFileStatsResponse) ProtoMessage() {}
 
 func (x *GetFileStatsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[13]
+	mi := &file_api_metaserver_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -813,7 +871,7 @@ func (x *GetFileStatsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFileStatsResponse.ProtoReflect.Descriptor instead.
 func (*GetFileStatsResponse) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{13}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetFileStatsResponse) GetStatus() Status {
@@ -832,15 +890,16 @@ func (x *GetFileStatsResponse) GetStat() *StatInfo {
 
 // CreateFile
 type CreateFileRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"` // 要创建的文件的路径
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 完整路径
+	PathInfo      *PathInfo `protobuf:"bytes,1,opt,name=path_info,json=pathInfo,proto3" json:"path_info,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateFileRequest) Reset() {
 	*x = CreateFileRequest{}
-	mi := &file_api_metaserver_proto_msgTypes[14]
+	mi := &file_api_metaserver_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -852,7 +911,7 @@ func (x *CreateFileRequest) String() string {
 func (*CreateFileRequest) ProtoMessage() {}
 
 func (x *CreateFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[14]
+	mi := &file_api_metaserver_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -865,14 +924,14 @@ func (x *CreateFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateFileRequest.ProtoReflect.Descriptor instead.
 func (*CreateFileRequest) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{14}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{15}
 }
 
-func (x *CreateFileRequest) GetPath() string {
+func (x *CreateFileRequest) GetPathInfo() *PathInfo {
 	if x != nil {
-		return x.Path
+		return x.PathInfo
 	}
-	return ""
+	return nil
 }
 
 type CreateFileResponse struct {
@@ -885,7 +944,7 @@ type CreateFileResponse struct {
 
 func (x *CreateFileResponse) Reset() {
 	*x = CreateFileResponse{}
-	mi := &file_api_metaserver_proto_msgTypes[15]
+	mi := &file_api_metaserver_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -897,7 +956,7 @@ func (x *CreateFileResponse) String() string {
 func (*CreateFileResponse) ProtoMessage() {}
 
 func (x *CreateFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[15]
+	mi := &file_api_metaserver_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -910,7 +969,7 @@ func (x *CreateFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateFileResponse.ProtoReflect.Descriptor instead.
 func (*CreateFileResponse) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{15}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CreateFileResponse) GetStatus() Status {
@@ -929,16 +988,17 @@ func (x *CreateFileResponse) GetStat() *StatInfo {
 
 // GetBlockWritePlan
 type GetBlockWritePlanRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`  // 正在写入的文件路径
-	Size          uint64                 `protobuf:"varint,2,opt,name=size,proto3" json:"size,omitempty"` // 本次请求写入的数据大小 (字节)
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 完整路径
+	PathInfo      *PathInfo `protobuf:"bytes,1,opt,name=path_info,json=pathInfo,proto3" json:"path_info,omitempty"`
+	Size          uint64    `protobuf:"varint,2,opt,name=size,proto3" json:"size,omitempty"` // 本次请求写入的数据大小 (字节)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetBlockWritePlanRequest) Reset() {
 	*x = GetBlockWritePlanRequest{}
-	mi := &file_api_metaserver_proto_msgTypes[16]
+	mi := &file_api_metaserver_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -950,7 +1010,7 @@ func (x *GetBlockWritePlanRequest) String() string {
 func (*GetBlockWritePlanRequest) ProtoMessage() {}
 
 func (x *GetBlockWritePlanRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[16]
+	mi := &file_api_metaserver_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -963,14 +1023,14 @@ func (x *GetBlockWritePlanRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBlockWritePlanRequest.ProtoReflect.Descriptor instead.
 func (*GetBlockWritePlanRequest) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{16}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{17}
 }
 
-func (x *GetBlockWritePlanRequest) GetPath() string {
+func (x *GetBlockWritePlanRequest) GetPathInfo() *PathInfo {
 	if x != nil {
-		return x.Path
+		return x.PathInfo
 	}
-	return ""
+	return nil
 }
 
 func (x *GetBlockWritePlanRequest) GetSize() uint64 {
@@ -994,7 +1054,7 @@ type GetBlockWritePlanResponse struct {
 
 func (x *GetBlockWritePlanResponse) Reset() {
 	*x = GetBlockWritePlanResponse{}
-	mi := &file_api_metaserver_proto_msgTypes[17]
+	mi := &file_api_metaserver_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1006,7 +1066,7 @@ func (x *GetBlockWritePlanResponse) String() string {
 func (*GetBlockWritePlanResponse) ProtoMessage() {}
 
 func (x *GetBlockWritePlanResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[17]
+	mi := &file_api_metaserver_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1019,7 +1079,7 @@ func (x *GetBlockWritePlanResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBlockWritePlanResponse.ProtoReflect.Descriptor instead.
 func (*GetBlockWritePlanResponse) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{17}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetBlockWritePlanResponse) GetStatus() Status {
@@ -1056,7 +1116,7 @@ type InlineWriteRequest struct {
 
 func (x *InlineWriteRequest) Reset() {
 	*x = InlineWriteRequest{}
-	mi := &file_api_metaserver_proto_msgTypes[18]
+	mi := &file_api_metaserver_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1068,7 +1128,7 @@ func (x *InlineWriteRequest) String() string {
 func (*InlineWriteRequest) ProtoMessage() {}
 
 func (x *InlineWriteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[18]
+	mi := &file_api_metaserver_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1081,7 +1141,7 @@ func (x *InlineWriteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InlineWriteRequest.ProtoReflect.Descriptor instead.
 func (*InlineWriteRequest) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{18}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *InlineWriteRequest) GetFileSize() uint64 {
@@ -1108,7 +1168,7 @@ type BlockWritePlans struct {
 
 func (x *BlockWritePlans) Reset() {
 	*x = BlockWritePlans{}
-	mi := &file_api_metaserver_proto_msgTypes[19]
+	mi := &file_api_metaserver_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1120,7 +1180,7 @@ func (x *BlockWritePlans) String() string {
 func (*BlockWritePlans) ProtoMessage() {}
 
 func (x *BlockWritePlans) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[19]
+	mi := &file_api_metaserver_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1133,7 +1193,7 @@ func (x *BlockWritePlans) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlockWritePlans.ProtoReflect.Descriptor instead.
 func (*BlockWritePlans) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{19}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *BlockWritePlans) GetPlans() []*BlockWritePlan {
@@ -1159,7 +1219,7 @@ type BlockWritePlan struct {
 
 func (x *BlockWritePlan) Reset() {
 	*x = BlockWritePlan{}
-	mi := &file_api_metaserver_proto_msgTypes[20]
+	mi := &file_api_metaserver_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1171,7 +1231,7 @@ func (x *BlockWritePlan) String() string {
 func (*BlockWritePlan) ProtoMessage() {}
 
 func (x *BlockWritePlan) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[20]
+	mi := &file_api_metaserver_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1184,7 +1244,7 @@ func (x *BlockWritePlan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlockWritePlan.ProtoReflect.Descriptor instead.
 func (*BlockWritePlan) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{20}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *BlockWritePlan) GetBlockId() string {
@@ -1232,7 +1292,7 @@ type CommitBlockInfo struct {
 
 func (x *CommitBlockInfo) Reset() {
 	*x = CommitBlockInfo{}
-	mi := &file_api_metaserver_proto_msgTypes[21]
+	mi := &file_api_metaserver_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1244,7 +1304,7 @@ func (x *CommitBlockInfo) String() string {
 func (*CommitBlockInfo) ProtoMessage() {}
 
 func (x *CommitBlockInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[21]
+	mi := &file_api_metaserver_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1257,7 +1317,7 @@ func (x *CommitBlockInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommitBlockInfo.ProtoReflect.Descriptor instead.
 func (*CommitBlockInfo) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{21}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *CommitBlockInfo) GetBlockId() string {
@@ -1290,8 +1350,8 @@ func (x *CommitBlockInfo) GetSize() uint64 {
 
 type CommitWriteRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 最终确认写入的文件路径
-	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	// 完整路径
+	PathInfo *PathInfo `protobuf:"bytes,1,opt,name=path_info,json=pathInfo,proto3" json:"path_info,omitempty"`
 	// 本次提交的追加数据大小 (字节)
 	AppendSize uint64 `protobuf:"varint,2,opt,name=append_size,json=appendSize,proto3" json:"append_size,omitempty"`
 	// 本次提交的所有 BlockMeta 列表
@@ -1302,7 +1362,7 @@ type CommitWriteRequest struct {
 
 func (x *CommitWriteRequest) Reset() {
 	*x = CommitWriteRequest{}
-	mi := &file_api_metaserver_proto_msgTypes[22]
+	mi := &file_api_metaserver_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1314,7 +1374,7 @@ func (x *CommitWriteRequest) String() string {
 func (*CommitWriteRequest) ProtoMessage() {}
 
 func (x *CommitWriteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[22]
+	mi := &file_api_metaserver_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1327,14 +1387,14 @@ func (x *CommitWriteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommitWriteRequest.ProtoReflect.Descriptor instead.
 func (*CommitWriteRequest) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{22}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{23}
 }
 
-func (x *CommitWriteRequest) GetPath() string {
+func (x *CommitWriteRequest) GetPathInfo() *PathInfo {
 	if x != nil {
-		return x.Path
+		return x.PathInfo
 	}
-	return ""
+	return nil
 }
 
 func (x *CommitWriteRequest) GetAppendSize() uint64 {
@@ -1360,7 +1420,7 @@ type CommitWriteResponse struct {
 
 func (x *CommitWriteResponse) Reset() {
 	*x = CommitWriteResponse{}
-	mi := &file_api_metaserver_proto_msgTypes[23]
+	mi := &file_api_metaserver_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1372,7 +1432,7 @@ func (x *CommitWriteResponse) String() string {
 func (*CommitWriteResponse) ProtoMessage() {}
 
 func (x *CommitWriteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[23]
+	mi := &file_api_metaserver_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1385,7 +1445,7 @@ func (x *CommitWriteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommitWriteResponse.ProtoReflect.Descriptor instead.
 func (*CommitWriteResponse) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{23}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CommitWriteResponse) GetStatus() Status {
@@ -1398,8 +1458,8 @@ func (x *CommitWriteResponse) GetStatus() Status {
 // WriteSmallFile 写入小文件请求
 type WriteSmallFileRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 要写入的文件路径
-	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	// 完整路径
+	PathInfo *PathInfo `protobuf:"bytes,1,opt,name=path_info,json=pathInfo,proto3" json:"path_info,omitempty"`
 	// 文件内容（直接内联存储）
 	Data []byte `protobuf:"bytes,2,opt,name=data,proto3" json:"data,omitempty"`
 	// 数据的校验和 (CRC32)
@@ -1410,7 +1470,7 @@ type WriteSmallFileRequest struct {
 
 func (x *WriteSmallFileRequest) Reset() {
 	*x = WriteSmallFileRequest{}
-	mi := &file_api_metaserver_proto_msgTypes[24]
+	mi := &file_api_metaserver_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1422,7 +1482,7 @@ func (x *WriteSmallFileRequest) String() string {
 func (*WriteSmallFileRequest) ProtoMessage() {}
 
 func (x *WriteSmallFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[24]
+	mi := &file_api_metaserver_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1435,14 +1495,14 @@ func (x *WriteSmallFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteSmallFileRequest.ProtoReflect.Descriptor instead.
 func (*WriteSmallFileRequest) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{24}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{25}
 }
 
-func (x *WriteSmallFileRequest) GetPath() string {
+func (x *WriteSmallFileRequest) GetPathInfo() *PathInfo {
 	if x != nil {
-		return x.Path
+		return x.PathInfo
 	}
-	return ""
+	return nil
 }
 
 func (x *WriteSmallFileRequest) GetData() []byte {
@@ -1469,7 +1529,7 @@ type WriteSmallFileResponse struct {
 
 func (x *WriteSmallFileResponse) Reset() {
 	*x = WriteSmallFileResponse{}
-	mi := &file_api_metaserver_proto_msgTypes[25]
+	mi := &file_api_metaserver_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1481,7 +1541,7 @@ func (x *WriteSmallFileResponse) String() string {
 func (*WriteSmallFileResponse) ProtoMessage() {}
 
 func (x *WriteSmallFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[25]
+	mi := &file_api_metaserver_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1494,7 +1554,7 @@ func (x *WriteSmallFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteSmallFileResponse.ProtoReflect.Descriptor instead.
 func (*WriteSmallFileResponse) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{25}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *WriteSmallFileResponse) GetStatus() Status {
@@ -1506,15 +1566,16 @@ func (x *WriteSmallFileResponse) GetStatus() Status {
 
 // GetReadPlan
 type GetReadPlanRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"` // 要读取的文件的路径
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 完整路径
+	PathInfo      *PathInfo `protobuf:"bytes,1,opt,name=path_info,json=pathInfo,proto3" json:"path_info,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetReadPlanRequest) Reset() {
 	*x = GetReadPlanRequest{}
-	mi := &file_api_metaserver_proto_msgTypes[26]
+	mi := &file_api_metaserver_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1526,7 +1587,7 @@ func (x *GetReadPlanRequest) String() string {
 func (*GetReadPlanRequest) ProtoMessage() {}
 
 func (x *GetReadPlanRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[26]
+	mi := &file_api_metaserver_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1539,14 +1600,14 @@ func (x *GetReadPlanRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReadPlanRequest.ProtoReflect.Descriptor instead.
 func (*GetReadPlanRequest) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{26}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{27}
 }
 
-func (x *GetReadPlanRequest) GetPath() string {
+func (x *GetReadPlanRequest) GetPathInfo() *PathInfo {
 	if x != nil {
-		return x.Path
+		return x.PathInfo
 	}
-	return ""
+	return nil
 }
 
 type GetReadPlanResponse struct {
@@ -1566,7 +1627,7 @@ type GetReadPlanResponse struct {
 
 func (x *GetReadPlanResponse) Reset() {
 	*x = GetReadPlanResponse{}
-	mi := &file_api_metaserver_proto_msgTypes[27]
+	mi := &file_api_metaserver_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1578,7 +1639,7 @@ func (x *GetReadPlanResponse) String() string {
 func (*GetReadPlanResponse) ProtoMessage() {}
 
 func (x *GetReadPlanResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[27]
+	mi := &file_api_metaserver_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1591,7 +1652,7 @@ func (x *GetReadPlanResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReadPlanResponse.ProtoReflect.Descriptor instead.
 func (*GetReadPlanResponse) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{27}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *GetReadPlanResponse) GetStatus() Status {
@@ -1659,7 +1720,7 @@ type BlockReadPlan struct {
 
 func (x *BlockReadPlan) Reset() {
 	*x = BlockReadPlan{}
-	mi := &file_api_metaserver_proto_msgTypes[28]
+	mi := &file_api_metaserver_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1671,7 +1732,7 @@ func (x *BlockReadPlan) String() string {
 func (*BlockReadPlan) ProtoMessage() {}
 
 func (x *BlockReadPlan) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[28]
+	mi := &file_api_metaserver_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1684,7 +1745,7 @@ func (x *BlockReadPlan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlockReadPlan.ProtoReflect.Descriptor instead.
 func (*BlockReadPlan) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{28}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *BlockReadPlan) GetBlockId() string {
@@ -1718,7 +1779,7 @@ type BlockReadPlans struct {
 
 func (x *BlockReadPlans) Reset() {
 	*x = BlockReadPlans{}
-	mi := &file_api_metaserver_proto_msgTypes[29]
+	mi := &file_api_metaserver_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1730,7 +1791,7 @@ func (x *BlockReadPlans) String() string {
 func (*BlockReadPlans) ProtoMessage() {}
 
 func (x *BlockReadPlans) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[29]
+	mi := &file_api_metaserver_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1743,7 +1804,7 @@ func (x *BlockReadPlans) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlockReadPlans.ProtoReflect.Descriptor instead.
 func (*BlockReadPlans) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{29}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *BlockReadPlans) GetBlocks() []*BlockReadPlan {
@@ -1766,7 +1827,7 @@ type DataServerProfile struct {
 
 func (x *DataServerProfile) Reset() {
 	*x = DataServerProfile{}
-	mi := &file_api_metaserver_proto_msgTypes[30]
+	mi := &file_api_metaserver_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1778,7 +1839,7 @@ func (x *DataServerProfile) String() string {
 func (*DataServerProfile) ProtoMessage() {}
 
 func (x *DataServerProfile) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[30]
+	mi := &file_api_metaserver_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1791,7 +1852,7 @@ func (x *DataServerProfile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DataServerProfile.ProtoReflect.Descriptor instead.
 func (*DataServerProfile) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{30}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *DataServerProfile) GetAddress() string {
@@ -1838,7 +1899,7 @@ type ClusterInfoResponse struct {
 
 func (x *ClusterInfoResponse) Reset() {
 	*x = ClusterInfoResponse{}
-	mi := &file_api_metaserver_proto_msgTypes[31]
+	mi := &file_api_metaserver_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1850,7 +1911,7 @@ func (x *ClusterInfoResponse) String() string {
 func (*ClusterInfoResponse) ProtoMessage() {}
 
 func (x *ClusterInfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_metaserver_proto_msgTypes[31]
+	mi := &file_api_metaserver_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1863,7 +1924,7 @@ func (x *ClusterInfoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClusterInfoResponse.ProtoReflect.Descriptor instead.
 func (*ClusterInfoResponse) Descriptor() ([]byte, []int) {
-	return file_api_metaserver_proto_rawDescGZIP(), []int{31}
+	return file_api_metaserver_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ClusterInfoResponse) GetStatus() Status {
@@ -1899,9 +1960,12 @@ var File_api_metaserver_proto protoreflect.FileDescriptor
 const file_api_metaserver_proto_rawDesc = "" +
 	"\n" +
 	"\x14api/metaserver.proto\x12\x10minFS.metaserver\"\a\n" +
-	"\x05Empty\"}\n" +
-	"\bStatInfo\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\x12.\n" +
+	"\x05Empty\"<\n" +
+	"\bPathInfo\x12\x1c\n" +
+	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"\xa2\x01\n" +
+	"\bStatInfo\x127\n" +
+	"\tpath_info\x18\x01 \x01(\v2\x1a.minFS.metaserver.PathInfoR\bpathInfo\x12.\n" +
 	"\x04type\x18\x02 \x01(\x0e2\x1a.minFS.metaserver.FileTypeR\x04type\x12\x12\n" +
 	"\x04size\x18\x03 \x01(\x04R\x04size\x12\x19\n" +
 	"\bmod_time\x18\x04 \x01(\x03R\amodTime\"*\n" +
@@ -1912,32 +1976,32 @@ const file_api_metaserver_proto_rawDesc = "" +
 	"\x16CreateNamespaceRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\"K\n" +
 	"\x17CreateNamespaceResponse\x120\n" +
-	"\x06status\x18\x01 \x01(\x0e2\x18.minFS.metaserver.StatusR\x06status\"\"\n" +
-	"\fMkdirRequest\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\"A\n" +
+	"\x06status\x18\x01 \x01(\x0e2\x18.minFS.metaserver.StatusR\x06status\"G\n" +
+	"\fMkdirRequest\x127\n" +
+	"\tpath_info\x18\x01 \x01(\v2\x1a.minFS.metaserver.PathInfoR\bpathInfo\"A\n" +
 	"\rMkdirResponse\x120\n" +
-	"\x06status\x18\x01 \x01(\x0e2\x18.minFS.metaserver.StatusR\x06status\"#\n" +
-	"\rDeleteRequest\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\"B\n" +
+	"\x06status\x18\x01 \x01(\x0e2\x18.minFS.metaserver.StatusR\x06status\"H\n" +
+	"\rDeleteRequest\x127\n" +
+	"\tpath_info\x18\x01 \x01(\v2\x1a.minFS.metaserver.PathInfoR\bpathInfo\"B\n" +
 	"\x0eDeleteResponse\x120\n" +
-	"\x06status\x18\x01 \x01(\x0e2\x18.minFS.metaserver.StatusR\x06status\"*\n" +
-	"\x14ListFileStatsRequest\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\"{\n" +
+	"\x06status\x18\x01 \x01(\x0e2\x18.minFS.metaserver.StatusR\x06status\"O\n" +
+	"\x14ListFileStatsRequest\x127\n" +
+	"\tpath_info\x18\x01 \x01(\v2\x1a.minFS.metaserver.PathInfoR\bpathInfo\"{\n" +
 	"\x15ListFileStatsResponse\x120\n" +
 	"\x06status\x18\x01 \x01(\x0e2\x18.minFS.metaserver.StatusR\x06status\x120\n" +
-	"\x05stats\x18\x02 \x03(\v2\x1a.minFS.metaserver.StatInfoR\x05stats\")\n" +
-	"\x13GetFileStatsRequest\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\"x\n" +
+	"\x05stats\x18\x02 \x03(\v2\x1a.minFS.metaserver.StatInfoR\x05stats\"N\n" +
+	"\x13GetFileStatsRequest\x127\n" +
+	"\tpath_info\x18\x01 \x01(\v2\x1a.minFS.metaserver.PathInfoR\bpathInfo\"x\n" +
 	"\x14GetFileStatsResponse\x120\n" +
 	"\x06status\x18\x01 \x01(\x0e2\x18.minFS.metaserver.StatusR\x06status\x12.\n" +
-	"\x04stat\x18\x02 \x01(\v2\x1a.minFS.metaserver.StatInfoR\x04stat\"'\n" +
-	"\x11CreateFileRequest\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\"v\n" +
+	"\x04stat\x18\x02 \x01(\v2\x1a.minFS.metaserver.StatInfoR\x04stat\"L\n" +
+	"\x11CreateFileRequest\x127\n" +
+	"\tpath_info\x18\x01 \x01(\v2\x1a.minFS.metaserver.PathInfoR\bpathInfo\"v\n" +
 	"\x12CreateFileResponse\x120\n" +
 	"\x06status\x18\x01 \x01(\x0e2\x18.minFS.metaserver.StatusR\x06status\x12.\n" +
-	"\x04stat\x18\x02 \x01(\v2\x1a.minFS.metaserver.StatInfoR\x04stat\"B\n" +
-	"\x18GetBlockWritePlanRequest\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
+	"\x04stat\x18\x02 \x01(\v2\x1a.minFS.metaserver.StatInfoR\x04stat\"g\n" +
+	"\x18GetBlockWritePlanRequest\x127\n" +
+	"\tpath_info\x18\x01 \x01(\v2\x1a.minFS.metaserver.PathInfoR\bpathInfo\x12\x12\n" +
 	"\x04size\x18\x02 \x01(\x04R\x04size\"\xa7\x01\n" +
 	"\x19GetBlockWritePlanResponse\x120\n" +
 	"\x06status\x18\x01 \x01(\x0e2\x18.minFS.metaserver.StatusR\x06status\x124\n" +
@@ -1957,22 +2021,22 @@ const file_api_metaserver_proto_rawDesc = "" +
 	"\bblock_id\x18\x01 \x01(\tR\ablockId\x12<\n" +
 	"\breplicas\x18\x02 \x03(\v2 .minFS.metaserver.DataServerInfoR\breplicas\x12\x1a\n" +
 	"\bchecksum\x18\x03 \x01(\rR\bchecksum\x12\x12\n" +
-	"\x04size\x18\x04 \x01(\x04R\x04size\"\x84\x01\n" +
-	"\x12CommitWriteRequest\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1f\n" +
+	"\x04size\x18\x04 \x01(\x04R\x04size\"\xa9\x01\n" +
+	"\x12CommitWriteRequest\x127\n" +
+	"\tpath_info\x18\x01 \x01(\v2\x1a.minFS.metaserver.PathInfoR\bpathInfo\x12\x1f\n" +
 	"\vappend_size\x18\x02 \x01(\x04R\n" +
 	"appendSize\x129\n" +
 	"\x06blocks\x18\x03 \x03(\v2!.minFS.metaserver.CommitBlockInfoR\x06blocks\"G\n" +
 	"\x13CommitWriteResponse\x120\n" +
-	"\x06status\x18\x01 \x01(\x0e2\x18.minFS.metaserver.StatusR\x06status\"[\n" +
-	"\x15WriteSmallFileRequest\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
+	"\x06status\x18\x01 \x01(\x0e2\x18.minFS.metaserver.StatusR\x06status\"\x80\x01\n" +
+	"\x15WriteSmallFileRequest\x127\n" +
+	"\tpath_info\x18\x01 \x01(\v2\x1a.minFS.metaserver.PathInfoR\bpathInfo\x12\x12\n" +
 	"\x04data\x18\x02 \x01(\fR\x04data\x12\x1a\n" +
 	"\bchecksum\x18\x03 \x01(\rR\bchecksum\"J\n" +
 	"\x16WriteSmallFileResponse\x120\n" +
-	"\x06status\x18\x01 \x01(\x0e2\x18.minFS.metaserver.StatusR\x06status\"(\n" +
-	"\x12GetReadPlanRequest\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\"\xc4\x01\n" +
+	"\x06status\x18\x01 \x01(\x0e2\x18.minFS.metaserver.StatusR\x06status\"M\n" +
+	"\x12GetReadPlanRequest\x127\n" +
+	"\tpath_info\x18\x01 \x01(\v2\x1a.minFS.metaserver.PathInfoR\bpathInfo\"\xc4\x01\n" +
 	"\x13GetReadPlanResponse\x120\n" +
 	"\x06status\x18\x01 \x01(\x0e2\x18.minFS.metaserver.StatusR\x06status\x12J\n" +
 	"\x0flarge_file_plan\x18\x02 \x01(\v2 .minFS.metaserver.BlockReadPlansH\x00R\rlargeFilePlan\x12!\n" +
@@ -1996,7 +2060,7 @@ const file_api_metaserver_proto_rawDesc = "" +
 	"\x06status\x18\x01 \x01(\x0e2\x18.minFS.metaserver.StatusR\x06status\x12N\n" +
 	"\x12master_meta_server\x18\x02 \x01(\v2 .minFS.metaserver.MetaServerInfoR\x10masterMetaServer\x12N\n" +
 	"\x12slave_meta_servers\x18\x03 \x03(\v2 .minFS.metaserver.MetaServerInfoR\x10slaveMetaServers\x12F\n" +
-	"\fdata_servers\x18\x04 \x03(\v2#.minFS.metaserver.DataServerProfileR\vdataServers*\xfe\x02\n" +
+	"\fdata_servers\x18\x04 \x03(\v2#.minFS.metaserver.DataServerProfileR\vdataServers*\xe3\x02\n" +
 	"\x06Status\x12\x06\n" +
 	"\x02OK\x10\x00\x12\x11\n" +
 	"\rERROR_UNKNOWN\x10\x01\x12\x14\n" +
@@ -2009,8 +2073,7 @@ const file_api_metaserver_proto_rawDesc = "" +
 	"\x14ERROR_IS_A_DIRECTORY\x10i\x12\x1d\n" +
 	"\x19ERROR_DIRECTORY_NOT_EMPTY\x10j\x12#\n" +
 	"\x1eERROR_NO_AVAILABLE_DATASERVERS\x10\xc9\x01\x12\x19\n" +
-	"\x14ERROR_FILE_FINALIZED\x10\xca\x01\x12\x19\n" +
-	"\x14ERROR_BLOCK_MISMATCH\x10\xcb\x01\x12\x1c\n" +
+	"\x14ERROR_FILE_FINALIZED\x10\xca\x01\x12\x1c\n" +
 	"\x17ERROR_CHECKSUM_MISMATCH\x10\xad\x02*<\n" +
 	"\bFileType\x12\v\n" +
 	"\aUNKNOWN\x10\x00\x12\n" +
@@ -2045,97 +2108,108 @@ func file_api_metaserver_proto_rawDescGZIP() []byte {
 }
 
 var file_api_metaserver_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_api_metaserver_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_api_metaserver_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_api_metaserver_proto_goTypes = []any{
 	(Status)(0),                       // 0: minFS.metaserver.Status
 	(FileType)(0),                     // 1: minFS.metaserver.FileType
 	(*Empty)(nil),                     // 2: minFS.metaserver.Empty
-	(*StatInfo)(nil),                  // 3: minFS.metaserver.StatInfo
-	(*DataServerInfo)(nil),            // 4: minFS.metaserver.DataServerInfo
-	(*MetaServerInfo)(nil),            // 5: minFS.metaserver.MetaServerInfo
-	(*CreateNamespaceRequest)(nil),    // 6: minFS.metaserver.CreateNamespaceRequest
-	(*CreateNamespaceResponse)(nil),   // 7: minFS.metaserver.CreateNamespaceResponse
-	(*MkdirRequest)(nil),              // 8: minFS.metaserver.MkdirRequest
-	(*MkdirResponse)(nil),             // 9: minFS.metaserver.MkdirResponse
-	(*DeleteRequest)(nil),             // 10: minFS.metaserver.DeleteRequest
-	(*DeleteResponse)(nil),            // 11: minFS.metaserver.DeleteResponse
-	(*ListFileStatsRequest)(nil),      // 12: minFS.metaserver.ListFileStatsRequest
-	(*ListFileStatsResponse)(nil),     // 13: minFS.metaserver.ListFileStatsResponse
-	(*GetFileStatsRequest)(nil),       // 14: minFS.metaserver.GetFileStatsRequest
-	(*GetFileStatsResponse)(nil),      // 15: minFS.metaserver.GetFileStatsResponse
-	(*CreateFileRequest)(nil),         // 16: minFS.metaserver.CreateFileRequest
-	(*CreateFileResponse)(nil),        // 17: minFS.metaserver.CreateFileResponse
-	(*GetBlockWritePlanRequest)(nil),  // 18: minFS.metaserver.GetBlockWritePlanRequest
-	(*GetBlockWritePlanResponse)(nil), // 19: minFS.metaserver.GetBlockWritePlanResponse
-	(*InlineWriteRequest)(nil),        // 20: minFS.metaserver.InlineWriteRequest
-	(*BlockWritePlans)(nil),           // 21: minFS.metaserver.BlockWritePlans
-	(*BlockWritePlan)(nil),            // 22: minFS.metaserver.BlockWritePlan
-	(*CommitBlockInfo)(nil),           // 23: minFS.metaserver.CommitBlockInfo
-	(*CommitWriteRequest)(nil),        // 24: minFS.metaserver.CommitWriteRequest
-	(*CommitWriteResponse)(nil),       // 25: minFS.metaserver.CommitWriteResponse
-	(*WriteSmallFileRequest)(nil),     // 26: minFS.metaserver.WriteSmallFileRequest
-	(*WriteSmallFileResponse)(nil),    // 27: minFS.metaserver.WriteSmallFileResponse
-	(*GetReadPlanRequest)(nil),        // 28: minFS.metaserver.GetReadPlanRequest
-	(*GetReadPlanResponse)(nil),       // 29: minFS.metaserver.GetReadPlanResponse
-	(*BlockReadPlan)(nil),             // 30: minFS.metaserver.BlockReadPlan
-	(*BlockReadPlans)(nil),            // 31: minFS.metaserver.BlockReadPlans
-	(*DataServerProfile)(nil),         // 32: minFS.metaserver.DataServerProfile
-	(*ClusterInfoResponse)(nil),       // 33: minFS.metaserver.ClusterInfoResponse
+	(*PathInfo)(nil),                  // 3: minFS.metaserver.PathInfo
+	(*StatInfo)(nil),                  // 4: minFS.metaserver.StatInfo
+	(*DataServerInfo)(nil),            // 5: minFS.metaserver.DataServerInfo
+	(*MetaServerInfo)(nil),            // 6: minFS.metaserver.MetaServerInfo
+	(*CreateNamespaceRequest)(nil),    // 7: minFS.metaserver.CreateNamespaceRequest
+	(*CreateNamespaceResponse)(nil),   // 8: minFS.metaserver.CreateNamespaceResponse
+	(*MkdirRequest)(nil),              // 9: minFS.metaserver.MkdirRequest
+	(*MkdirResponse)(nil),             // 10: minFS.metaserver.MkdirResponse
+	(*DeleteRequest)(nil),             // 11: minFS.metaserver.DeleteRequest
+	(*DeleteResponse)(nil),            // 12: minFS.metaserver.DeleteResponse
+	(*ListFileStatsRequest)(nil),      // 13: minFS.metaserver.ListFileStatsRequest
+	(*ListFileStatsResponse)(nil),     // 14: minFS.metaserver.ListFileStatsResponse
+	(*GetFileStatsRequest)(nil),       // 15: minFS.metaserver.GetFileStatsRequest
+	(*GetFileStatsResponse)(nil),      // 16: minFS.metaserver.GetFileStatsResponse
+	(*CreateFileRequest)(nil),         // 17: minFS.metaserver.CreateFileRequest
+	(*CreateFileResponse)(nil),        // 18: minFS.metaserver.CreateFileResponse
+	(*GetBlockWritePlanRequest)(nil),  // 19: minFS.metaserver.GetBlockWritePlanRequest
+	(*GetBlockWritePlanResponse)(nil), // 20: minFS.metaserver.GetBlockWritePlanResponse
+	(*InlineWriteRequest)(nil),        // 21: minFS.metaserver.InlineWriteRequest
+	(*BlockWritePlans)(nil),           // 22: minFS.metaserver.BlockWritePlans
+	(*BlockWritePlan)(nil),            // 23: minFS.metaserver.BlockWritePlan
+	(*CommitBlockInfo)(nil),           // 24: minFS.metaserver.CommitBlockInfo
+	(*CommitWriteRequest)(nil),        // 25: minFS.metaserver.CommitWriteRequest
+	(*CommitWriteResponse)(nil),       // 26: minFS.metaserver.CommitWriteResponse
+	(*WriteSmallFileRequest)(nil),     // 27: minFS.metaserver.WriteSmallFileRequest
+	(*WriteSmallFileResponse)(nil),    // 28: minFS.metaserver.WriteSmallFileResponse
+	(*GetReadPlanRequest)(nil),        // 29: minFS.metaserver.GetReadPlanRequest
+	(*GetReadPlanResponse)(nil),       // 30: minFS.metaserver.GetReadPlanResponse
+	(*BlockReadPlan)(nil),             // 31: minFS.metaserver.BlockReadPlan
+	(*BlockReadPlans)(nil),            // 32: minFS.metaserver.BlockReadPlans
+	(*DataServerProfile)(nil),         // 33: minFS.metaserver.DataServerProfile
+	(*ClusterInfoResponse)(nil),       // 34: minFS.metaserver.ClusterInfoResponse
 }
 var file_api_metaserver_proto_depIdxs = []int32{
-	1,  // 0: minFS.metaserver.StatInfo.type:type_name -> minFS.metaserver.FileType
-	0,  // 1: minFS.metaserver.CreateNamespaceResponse.status:type_name -> minFS.metaserver.Status
-	0,  // 2: minFS.metaserver.MkdirResponse.status:type_name -> minFS.metaserver.Status
-	0,  // 3: minFS.metaserver.DeleteResponse.status:type_name -> minFS.metaserver.Status
-	0,  // 4: minFS.metaserver.ListFileStatsResponse.status:type_name -> minFS.metaserver.Status
-	3,  // 5: minFS.metaserver.ListFileStatsResponse.stats:type_name -> minFS.metaserver.StatInfo
-	0,  // 6: minFS.metaserver.GetFileStatsResponse.status:type_name -> minFS.metaserver.Status
-	3,  // 7: minFS.metaserver.GetFileStatsResponse.stat:type_name -> minFS.metaserver.StatInfo
-	0,  // 8: minFS.metaserver.CreateFileResponse.status:type_name -> minFS.metaserver.Status
-	3,  // 9: minFS.metaserver.CreateFileResponse.stat:type_name -> minFS.metaserver.StatInfo
-	0,  // 10: minFS.metaserver.GetBlockWritePlanResponse.status:type_name -> minFS.metaserver.Status
-	22, // 11: minFS.metaserver.GetBlockWritePlanResponse.plan:type_name -> minFS.metaserver.BlockWritePlan
-	22, // 12: minFS.metaserver.BlockWritePlans.plans:type_name -> minFS.metaserver.BlockWritePlan
-	4,  // 13: minFS.metaserver.BlockWritePlan.replicas:type_name -> minFS.metaserver.DataServerInfo
-	4,  // 14: minFS.metaserver.CommitBlockInfo.replicas:type_name -> minFS.metaserver.DataServerInfo
-	23, // 15: minFS.metaserver.CommitWriteRequest.blocks:type_name -> minFS.metaserver.CommitBlockInfo
-	0,  // 16: minFS.metaserver.CommitWriteResponse.status:type_name -> minFS.metaserver.Status
-	0,  // 17: minFS.metaserver.WriteSmallFileResponse.status:type_name -> minFS.metaserver.Status
-	0,  // 18: minFS.metaserver.GetReadPlanResponse.status:type_name -> minFS.metaserver.Status
-	31, // 19: minFS.metaserver.GetReadPlanResponse.large_file_plan:type_name -> minFS.metaserver.BlockReadPlans
-	4,  // 20: minFS.metaserver.BlockReadPlan.locations:type_name -> minFS.metaserver.DataServerInfo
-	30, // 21: minFS.metaserver.BlockReadPlans.blocks:type_name -> minFS.metaserver.BlockReadPlan
-	0,  // 22: minFS.metaserver.ClusterInfoResponse.status:type_name -> minFS.metaserver.Status
-	5,  // 23: minFS.metaserver.ClusterInfoResponse.master_meta_server:type_name -> minFS.metaserver.MetaServerInfo
-	5,  // 24: minFS.metaserver.ClusterInfoResponse.slave_meta_servers:type_name -> minFS.metaserver.MetaServerInfo
-	32, // 25: minFS.metaserver.ClusterInfoResponse.data_servers:type_name -> minFS.metaserver.DataServerProfile
-	6,  // 26: minFS.metaserver.MetaServerService.CreateNamespace:input_type -> minFS.metaserver.CreateNamespaceRequest
-	8,  // 27: minFS.metaserver.MetaServerService.Mkdir:input_type -> minFS.metaserver.MkdirRequest
-	16, // 28: minFS.metaserver.MetaServerService.CreateFile:input_type -> minFS.metaserver.CreateFileRequest
-	10, // 29: minFS.metaserver.MetaServerService.Delete:input_type -> minFS.metaserver.DeleteRequest
-	14, // 30: minFS.metaserver.MetaServerService.GetFileStats:input_type -> minFS.metaserver.GetFileStatsRequest
-	12, // 31: minFS.metaserver.MetaServerService.ListFileStats:input_type -> minFS.metaserver.ListFileStatsRequest
-	18, // 32: minFS.metaserver.MetaServerService.GetBlockWritePlan:input_type -> minFS.metaserver.GetBlockWritePlanRequest
-	24, // 33: minFS.metaserver.MetaServerService.CommitWrite:input_type -> minFS.metaserver.CommitWriteRequest
-	26, // 34: minFS.metaserver.MetaServerService.WriteSmallFile:input_type -> minFS.metaserver.WriteSmallFileRequest
-	28, // 35: minFS.metaserver.MetaServerService.GetReadPlan:input_type -> minFS.metaserver.GetReadPlanRequest
-	2,  // 36: minFS.metaserver.MetaServerService.GetClusterInfo:input_type -> minFS.metaserver.Empty
-	7,  // 37: minFS.metaserver.MetaServerService.CreateNamespace:output_type -> minFS.metaserver.CreateNamespaceResponse
-	9,  // 38: minFS.metaserver.MetaServerService.Mkdir:output_type -> minFS.metaserver.MkdirResponse
-	17, // 39: minFS.metaserver.MetaServerService.CreateFile:output_type -> minFS.metaserver.CreateFileResponse
-	11, // 40: minFS.metaserver.MetaServerService.Delete:output_type -> minFS.metaserver.DeleteResponse
-	15, // 41: minFS.metaserver.MetaServerService.GetFileStats:output_type -> minFS.metaserver.GetFileStatsResponse
-	13, // 42: minFS.metaserver.MetaServerService.ListFileStats:output_type -> minFS.metaserver.ListFileStatsResponse
-	19, // 43: minFS.metaserver.MetaServerService.GetBlockWritePlan:output_type -> minFS.metaserver.GetBlockWritePlanResponse
-	25, // 44: minFS.metaserver.MetaServerService.CommitWrite:output_type -> minFS.metaserver.CommitWriteResponse
-	27, // 45: minFS.metaserver.MetaServerService.WriteSmallFile:output_type -> minFS.metaserver.WriteSmallFileResponse
-	29, // 46: minFS.metaserver.MetaServerService.GetReadPlan:output_type -> minFS.metaserver.GetReadPlanResponse
-	33, // 47: minFS.metaserver.MetaServerService.GetClusterInfo:output_type -> minFS.metaserver.ClusterInfoResponse
-	37, // [37:48] is the sub-list for method output_type
-	26, // [26:37] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	3,  // 0: minFS.metaserver.StatInfo.path_info:type_name -> minFS.metaserver.PathInfo
+	1,  // 1: minFS.metaserver.StatInfo.type:type_name -> minFS.metaserver.FileType
+	0,  // 2: minFS.metaserver.CreateNamespaceResponse.status:type_name -> minFS.metaserver.Status
+	3,  // 3: minFS.metaserver.MkdirRequest.path_info:type_name -> minFS.metaserver.PathInfo
+	0,  // 4: minFS.metaserver.MkdirResponse.status:type_name -> minFS.metaserver.Status
+	3,  // 5: minFS.metaserver.DeleteRequest.path_info:type_name -> minFS.metaserver.PathInfo
+	0,  // 6: minFS.metaserver.DeleteResponse.status:type_name -> minFS.metaserver.Status
+	3,  // 7: minFS.metaserver.ListFileStatsRequest.path_info:type_name -> minFS.metaserver.PathInfo
+	0,  // 8: minFS.metaserver.ListFileStatsResponse.status:type_name -> minFS.metaserver.Status
+	4,  // 9: minFS.metaserver.ListFileStatsResponse.stats:type_name -> minFS.metaserver.StatInfo
+	3,  // 10: minFS.metaserver.GetFileStatsRequest.path_info:type_name -> minFS.metaserver.PathInfo
+	0,  // 11: minFS.metaserver.GetFileStatsResponse.status:type_name -> minFS.metaserver.Status
+	4,  // 12: minFS.metaserver.GetFileStatsResponse.stat:type_name -> minFS.metaserver.StatInfo
+	3,  // 13: minFS.metaserver.CreateFileRequest.path_info:type_name -> minFS.metaserver.PathInfo
+	0,  // 14: minFS.metaserver.CreateFileResponse.status:type_name -> minFS.metaserver.Status
+	4,  // 15: minFS.metaserver.CreateFileResponse.stat:type_name -> minFS.metaserver.StatInfo
+	3,  // 16: minFS.metaserver.GetBlockWritePlanRequest.path_info:type_name -> minFS.metaserver.PathInfo
+	0,  // 17: minFS.metaserver.GetBlockWritePlanResponse.status:type_name -> minFS.metaserver.Status
+	23, // 18: minFS.metaserver.GetBlockWritePlanResponse.plan:type_name -> minFS.metaserver.BlockWritePlan
+	23, // 19: minFS.metaserver.BlockWritePlans.plans:type_name -> minFS.metaserver.BlockWritePlan
+	5,  // 20: minFS.metaserver.BlockWritePlan.replicas:type_name -> minFS.metaserver.DataServerInfo
+	5,  // 21: minFS.metaserver.CommitBlockInfo.replicas:type_name -> minFS.metaserver.DataServerInfo
+	3,  // 22: minFS.metaserver.CommitWriteRequest.path_info:type_name -> minFS.metaserver.PathInfo
+	24, // 23: minFS.metaserver.CommitWriteRequest.blocks:type_name -> minFS.metaserver.CommitBlockInfo
+	0,  // 24: minFS.metaserver.CommitWriteResponse.status:type_name -> minFS.metaserver.Status
+	3,  // 25: minFS.metaserver.WriteSmallFileRequest.path_info:type_name -> minFS.metaserver.PathInfo
+	0,  // 26: minFS.metaserver.WriteSmallFileResponse.status:type_name -> minFS.metaserver.Status
+	3,  // 27: minFS.metaserver.GetReadPlanRequest.path_info:type_name -> minFS.metaserver.PathInfo
+	0,  // 28: minFS.metaserver.GetReadPlanResponse.status:type_name -> minFS.metaserver.Status
+	32, // 29: minFS.metaserver.GetReadPlanResponse.large_file_plan:type_name -> minFS.metaserver.BlockReadPlans
+	5,  // 30: minFS.metaserver.BlockReadPlan.locations:type_name -> minFS.metaserver.DataServerInfo
+	31, // 31: minFS.metaserver.BlockReadPlans.blocks:type_name -> minFS.metaserver.BlockReadPlan
+	0,  // 32: minFS.metaserver.ClusterInfoResponse.status:type_name -> minFS.metaserver.Status
+	6,  // 33: minFS.metaserver.ClusterInfoResponse.master_meta_server:type_name -> minFS.metaserver.MetaServerInfo
+	6,  // 34: minFS.metaserver.ClusterInfoResponse.slave_meta_servers:type_name -> minFS.metaserver.MetaServerInfo
+	33, // 35: minFS.metaserver.ClusterInfoResponse.data_servers:type_name -> minFS.metaserver.DataServerProfile
+	7,  // 36: minFS.metaserver.MetaServerService.CreateNamespace:input_type -> minFS.metaserver.CreateNamespaceRequest
+	9,  // 37: minFS.metaserver.MetaServerService.Mkdir:input_type -> minFS.metaserver.MkdirRequest
+	17, // 38: minFS.metaserver.MetaServerService.CreateFile:input_type -> minFS.metaserver.CreateFileRequest
+	11, // 39: minFS.metaserver.MetaServerService.Delete:input_type -> minFS.metaserver.DeleteRequest
+	15, // 40: minFS.metaserver.MetaServerService.GetFileStats:input_type -> minFS.metaserver.GetFileStatsRequest
+	13, // 41: minFS.metaserver.MetaServerService.ListFileStats:input_type -> minFS.metaserver.ListFileStatsRequest
+	19, // 42: minFS.metaserver.MetaServerService.GetBlockWritePlan:input_type -> minFS.metaserver.GetBlockWritePlanRequest
+	25, // 43: minFS.metaserver.MetaServerService.CommitWrite:input_type -> minFS.metaserver.CommitWriteRequest
+	27, // 44: minFS.metaserver.MetaServerService.WriteSmallFile:input_type -> minFS.metaserver.WriteSmallFileRequest
+	29, // 45: minFS.metaserver.MetaServerService.GetReadPlan:input_type -> minFS.metaserver.GetReadPlanRequest
+	2,  // 46: minFS.metaserver.MetaServerService.GetClusterInfo:input_type -> minFS.metaserver.Empty
+	8,  // 47: minFS.metaserver.MetaServerService.CreateNamespace:output_type -> minFS.metaserver.CreateNamespaceResponse
+	10, // 48: minFS.metaserver.MetaServerService.Mkdir:output_type -> minFS.metaserver.MkdirResponse
+	18, // 49: minFS.metaserver.MetaServerService.CreateFile:output_type -> minFS.metaserver.CreateFileResponse
+	12, // 50: minFS.metaserver.MetaServerService.Delete:output_type -> minFS.metaserver.DeleteResponse
+	16, // 51: minFS.metaserver.MetaServerService.GetFileStats:output_type -> minFS.metaserver.GetFileStatsResponse
+	14, // 52: minFS.metaserver.MetaServerService.ListFileStats:output_type -> minFS.metaserver.ListFileStatsResponse
+	20, // 53: minFS.metaserver.MetaServerService.GetBlockWritePlan:output_type -> minFS.metaserver.GetBlockWritePlanResponse
+	26, // 54: minFS.metaserver.MetaServerService.CommitWrite:output_type -> minFS.metaserver.CommitWriteResponse
+	28, // 55: minFS.metaserver.MetaServerService.WriteSmallFile:output_type -> minFS.metaserver.WriteSmallFileResponse
+	30, // 56: minFS.metaserver.MetaServerService.GetReadPlan:output_type -> minFS.metaserver.GetReadPlanResponse
+	34, // 57: minFS.metaserver.MetaServerService.GetClusterInfo:output_type -> minFS.metaserver.ClusterInfoResponse
+	47, // [47:58] is the sub-list for method output_type
+	36, // [36:47] is the sub-list for method input_type
+	36, // [36:36] is the sub-list for extension type_name
+	36, // [36:36] is the sub-list for extension extendee
+	0,  // [0:36] is the sub-list for field type_name
 }
 
 func init() { file_api_metaserver_proto_init() }
@@ -2143,7 +2217,7 @@ func file_api_metaserver_proto_init() {
 	if File_api_metaserver_proto != nil {
 		return
 	}
-	file_api_metaserver_proto_msgTypes[27].OneofWrappers = []any{
+	file_api_metaserver_proto_msgTypes[28].OneofWrappers = []any{
 		(*GetReadPlanResponse_LargeFilePlan)(nil),
 		(*GetReadPlanResponse_InlineData)(nil),
 	}
@@ -2153,7 +2227,7 @@ func file_api_metaserver_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_metaserver_proto_rawDesc), len(file_api_metaserver_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   32,
+			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

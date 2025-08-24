@@ -10,10 +10,9 @@ import (
 	"minfs/internal/metaserver/etcdclient"
 	"minfs/internal/metaserver/raft"
 	"minfs/internal/metaserver/types"
+	"path/filepath"
 
 	"minfs/pkg/logger"
-	"path/filepath"
-	"strings"
 	"time"
 
 	"go.etcd.io/etcd/api/v3/mvccpb"
@@ -74,7 +73,7 @@ func (s *MetaService) CreateNamespace(ctx context.Context, req *metaserver.Creat
 
 // Mkdir 创建目录
 func (s *MetaService) Mkdir(ctx context.Context, req *metaserver.MkdirRequest) (*metaserver.MkdirResponse, error) {
-	applog, namespace, path, err := s.preparePath("Mkdir", req.Path)
+	applog, namespace, path, err := s.preparePath("Mkdir", req.PathInfo)
 	if err != nil {
 		return &metaserver.MkdirResponse{Status: metaserver.Status_ERROR_UNKNOWN}, err
 	}
@@ -97,7 +96,7 @@ func (s *MetaService) Mkdir(ctx context.Context, req *metaserver.MkdirRequest) (
 
 // CreateFile 创建文件
 func (s *MetaService) CreateFile(ctx context.Context, req *metaserver.CreateFileRequest) (*metaserver.CreateFileResponse, error) {
-	applog, namespace, path, err := s.preparePath("CreateFile", req.Path)
+	applog, namespace, path, err := s.preparePath("CreateFile", req.PathInfo)
 	if err != nil {
 		return &metaserver.CreateFileResponse{Status: metaserver.Status_ERROR_UNKNOWN}, err
 	}
@@ -120,7 +119,7 @@ func (s *MetaService) CreateFile(ctx context.Context, req *metaserver.CreateFile
 
 // Delete 删除文件或目录
 func (s *MetaService) Delete(ctx context.Context, req *metaserver.DeleteRequest) (*metaserver.DeleteResponse, error) {
-	applog, namespace, path, err := s.preparePath("Delete", req.Path)
+	applog, namespace, path, err := s.preparePath("Delete", req.PathInfo)
 	if err != nil {
 		return &metaserver.DeleteResponse{Status: metaserver.Status_ERROR_UNKNOWN}, err
 	}
@@ -201,7 +200,7 @@ func (s *MetaService) Delete(ctx context.Context, req *metaserver.DeleteRequest)
 
 // GetFileStats 获取文件或目录属性
 func (s *MetaService) GetFileStats(ctx context.Context, req *metaserver.GetFileStatsRequest) (*metaserver.GetFileStatsResponse, error) {
-	applog, namespace, path, err := s.preparePath("GetFileStats", req.Path)
+	applog, namespace, path, err := s.preparePath("GetFileStats", req.PathInfo)
 	if err != nil {
 		return &metaserver.GetFileStatsResponse{Status: metaserver.Status_ERROR_UNKNOWN}, err
 	}
@@ -223,7 +222,7 @@ func (s *MetaService) GetFileStats(ctx context.Context, req *metaserver.GetFileS
 
 // ListFileStats 列出目录内容
 func (s *MetaService) ListFileStats(ctx context.Context, req *metaserver.ListFileStatsRequest) (*metaserver.ListFileStatsResponse, error) {
-	applog, namespace, path, err := s.preparePath("ListFileStats", req.Path)
+	applog, namespace, path, err := s.preparePath("ListFileStats", req.PathInfo)
 	if err != nil {
 		return &metaserver.ListFileStatsResponse{Status: metaserver.Status_ERROR_UNKNOWN}, err
 	}
@@ -254,7 +253,7 @@ func (s *MetaService) ListFileStats(ctx context.Context, req *metaserver.ListFil
 
 // GetBlockWritePlan 获取数据块写入方案
 func (s *MetaService) GetBlockWritePlan(ctx context.Context, req *metaserver.GetBlockWritePlanRequest) (*metaserver.GetBlockWritePlanResponse, error) {
-	applog, namespace, path, err := s.preparePath("GetBlockWritePlan", req.Path)
+	applog, namespace, path, err := s.preparePath("GetBlockWritePlan", req.PathInfo)
 	if err != nil {
 		return &metaserver.GetBlockWritePlanResponse{Status: metaserver.Status_ERROR_UNKNOWN}, err
 	}
@@ -292,7 +291,7 @@ func (s *MetaService) GetBlockWritePlan(ctx context.Context, req *metaserver.Get
 
 // CommitWrite 提交写入操作
 func (s *MetaService) CommitWrite(ctx context.Context, req *metaserver.CommitWriteRequest) (*metaserver.CommitWriteResponse, error) {
-	applog, namespace, path, err := s.preparePath("CommitWrite", req.Path)
+	applog, namespace, path, err := s.preparePath("CommitWrite", req.PathInfo)
 	if err != nil {
 		return &metaserver.CommitWriteResponse{Status: metaserver.Status_ERROR_UNKNOWN}, err
 	}
@@ -349,7 +348,7 @@ func (s *MetaService) CommitWrite(ctx context.Context, req *metaserver.CommitWri
 
 // WriteSmallFile 写入小文件（支持小文件优化）
 func (s *MetaService) WriteSmallFile(ctx context.Context, req *metaserver.WriteSmallFileRequest) (*metaserver.WriteSmallFileResponse, error) {
-	applog, namespace, path, err := s.preparePath("WriteSmallFile", req.Path)
+	applog, namespace, path, err := s.preparePath("WriteSmallFile", req.PathInfo)
 	if err != nil {
 		return &metaserver.WriteSmallFileResponse{Status: metaserver.Status_ERROR_UNKNOWN}, err
 	}
@@ -387,7 +386,7 @@ func (s *MetaService) WriteSmallFile(ctx context.Context, req *metaserver.WriteS
 
 // GetReadPlan 获取文件读取方案
 func (s *MetaService) GetReadPlan(ctx context.Context, req *metaserver.GetReadPlanRequest) (*metaserver.GetReadPlanResponse, error) {
-	applog, namespace, path, err := s.preparePath("GetReadPlan", req.Path)
+	applog, namespace, path, err := s.preparePath("GetReadPlan", req.PathInfo)
 	if err != nil {
 		return &metaserver.GetReadPlanResponse{Status: metaserver.Status_ERROR_UNKNOWN}, err
 	}
@@ -511,14 +510,23 @@ func (s *MetaService) buildMetaServerInfo(metaServerNodes []*etcdclient.MetaServ
 }
 
 // preparePath 统一的路径解析与日志准备，减少重复代码
-func (s *MetaService) preparePath(method string, fullPath string) (logger.Logger, string, string, error) {
-	applog := s.applog.With(logger.String("method", method), logger.String("path", fullPath))
-	namespace, subpath, err := s.splitNamespacePath(fullPath)
-	if err != nil {
-		applog.Error("无效的路径格式，必须为 {namespace}/{path}", logger.Error(err))
+func (s *MetaService) preparePath(method string, pathInfo *metaserver.PathInfo) (logger.Logger, string, string, error) {
+	applog := s.applog.With(logger.String("method", method),
+		logger.String("namespace", pathInfo.Namespace),
+		logger.String("path", pathInfo.Path))
+
+	path := pathInfo.Path
+	namespace := pathInfo.Namespace
+	if path != "/" && filepath.Clean(path) != path {
+		applog.Error("path 不是合法的路径")
 		return applog, "", "", ErrInvalidPathFormat
 	}
-	return applog, namespace, subpath, nil
+	if namespace == "" {
+		applog.Error("namespace 不能为空")
+		return applog, "", "", ErrInvalidPathFormat
+	}
+
+	return applog, namespace, path, nil
 }
 
 // proposeWithLog 封装 propose + 统一错误日志
@@ -556,30 +564,6 @@ func (s *MetaService) Shutdown() error {
 	// 目前没有需要清理的资源
 	s.applog.Info("MetaService 已关闭")
 	return nil
-}
-
-// 与客户端约定，所有传入的path格式均为{namespace}/{path}
-func (s *MetaService) splitNamespacePath(path string) (namespace, subpath string, err error) {
-	parts := strings.SplitN(path, "/", 2)
-	if len(parts) != 2 {
-		return "", "", fmt.Errorf("路径格式无效，必须为 {namespace}/{path}")
-	}
-
-	// 验证 namespace 不为空
-	if parts[0] == "" {
-		return "", "", fmt.Errorf("namespace 不能为空")
-	}
-
-	// 构造 subpath 并验证
-	subpath = "/" + parts[1]
-	// 验证路径是否为合法的、干净的 Linux 路径
-	// 路径 / 是合法的
-	// 路径中不能包含 // 或 .. 等非法/冗余的路径元素
-	if subpath != "/" && filepath.Clean(subpath) != subpath {
-		return "", "", fmt.Errorf("subpath '%s' 不是合法的路径", subpath)
-	}
-
-	return parts[0], subpath, nil
 }
 
 // updateDataServerClients 更新DataServer客户端映射
@@ -628,7 +612,6 @@ func (s *MetaService) updateDataServerClients(servers map[string]*types.DataServ
 }
 
 // HandleLeaderChange 处理 leader 状态变化
-// TODO: leader 键需要 keepalive
 func (s *MetaService) HandleLeaderChange(isLeader bool) {
 	applog := s.applog.With(logger.String("method", "handleLeaderChange"))
 

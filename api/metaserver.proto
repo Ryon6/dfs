@@ -100,8 +100,7 @@ enum Status {
     // ---------------------------------
     ERROR_NO_AVAILABLE_DATASERVERS = 201; // 没有足够的可用 DataServer 来为数据块分配副本
     ERROR_FILE_FINALIZED = 202;           // 尝试对一个已提交 (closed) 的文件进行写入操作
-    ERROR_BLOCK_MISMATCH = 203;           // CommitWrite 时，客户端提供的 Block 列表与服务端记录不一致
-
+    
     // ---------------------------------
     // 文件读取流程相关 (Read Flow)
     // ---------------------------------
@@ -119,12 +118,22 @@ enum FileType {
 // 空消息
 message Empty {}
 
+// 文件或目录的路径
+message PathInfo {
+    string namespace = 1;
+    string path = 2;
+}
+
 // 文件或目录的元数据信息 (对应 Client SDK 3.2.2 StatInfo)
 message StatInfo {
-    string path = 1;         // 完整路径
-    FileType type = 2;       // 类型 (文件或目录)
-    uint64 size = 3;          // 文件大小 (目录为 0)
-    int64 mod_time = 4;      // 最后修改时间 (Unix timestamp)
+    // 完整路径
+    PathInfo  path_info = 1;
+    // 类型 (文件或目录)
+    FileType type = 2;
+    // 文件大小 (目录为 0)
+    uint64 size = 3;
+    // 最后修改时间 (Unix timestamp)
+    int64 mod_time = 4;
 }
 
 // DataServer 节点信息
@@ -155,7 +164,8 @@ message CreateNamespaceResponse {
 
 // Mkdir
 message MkdirRequest {
-    string path = 1; // 要创建的目录路径
+    // 完整路径
+    PathInfo  path_info = 1;
 }
 message MkdirResponse {
     Status status = 1; // 成功则返回 OK，失败则返回相应的错误状态
@@ -163,7 +173,8 @@ message MkdirResponse {
 
 // Delete
 message DeleteRequest {
-    string path = 1; // 要删除的文件或目录路径
+    // 完整路径
+    PathInfo  path_info = 1;
 }
 message DeleteResponse {
     Status status = 1; // 成功则返回 OK，失败则返回相应的错误状态
@@ -171,7 +182,8 @@ message DeleteResponse {
 
 // ListFileStats
 message ListFileStatsRequest {
-    string path = 1; // 要列出内容的目录路径
+    // 完整路径
+    PathInfo  path_info = 1;
 }
 message ListFileStatsResponse {
     Status status = 1; // 成功则返回 OK，失败则返回相应的错误状态
@@ -180,7 +192,8 @@ message ListFileStatsResponse {
 
 // GetFileStats
 message GetFileStatsRequest {
-    string path = 1; // 要获取属性的文件或目录路径
+    // 完整路径
+    PathInfo  path_info = 1;
 }
 message GetFileStatsResponse {
     Status status = 1; // 成功则返回 OK，失败则返回相应的错误状态
@@ -189,7 +202,8 @@ message GetFileStatsResponse {
 
 // CreateFile
 message CreateFileRequest {
-    string path = 1; // 要创建的文件的路径
+    // 完整路径
+    PathInfo  path_info = 1;
 }
 message CreateFileResponse {
     Status status = 1; // 成功则返回 OK，失败则返回相应的错误状态
@@ -198,7 +212,8 @@ message CreateFileResponse {
 
 // GetBlockWritePlan
 message GetBlockWritePlanRequest {
-    string path = 1;          // 正在写入的文件路径
+    // 完整路径
+    PathInfo  path_info = 1;
     uint64 size = 2;          // 本次请求写入的数据大小 (字节)
 }
 message GetBlockWritePlanResponse {
@@ -245,8 +260,8 @@ message CommitBlockInfo {
     uint64 size = 4;
 }
 message CommitWriteRequest {
-    // 最终确认写入的文件路径
-    string path = 1;
+    // 完整路径
+    PathInfo  path_info = 1;
     // 本次提交的追加数据大小 (字节)
     uint64 append_size = 2;
     // 本次提交的所有 BlockMeta 列表
@@ -258,8 +273,8 @@ message CommitWriteResponse {
 
 // WriteSmallFile 写入小文件请求
 message WriteSmallFileRequest {
-    // 要写入的文件路径
-    string path = 1;
+    // 完整路径
+    PathInfo  path_info = 1;
     // 文件内容（直接内联存储）
     bytes data = 2;
     // 数据的校验和 (CRC32)
@@ -273,7 +288,8 @@ message WriteSmallFileResponse {
 
 // GetReadPlan
 message GetReadPlanRequest {
-    string path = 1; // 要读取的文件的路径
+    // 完整路径
+    PathInfo  path_info = 1;
 }
 message GetReadPlanResponse {
     // 成功则返回 OK，失败则返回相应的错误状态

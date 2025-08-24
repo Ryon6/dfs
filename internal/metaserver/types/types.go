@@ -70,6 +70,7 @@ type ReplicaBlockInfo struct {
 // === 查询结果类型 ===
 
 type FileAttr struct {
+	Namespace   string    `json:"namespace"`
 	Path        string    `json:"path"`
 	Type        InodeType `json:"type"`
 	Size        uint64    `json:"size"`

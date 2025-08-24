@@ -394,6 +394,7 @@ func (mm *MetadataManager) GetFileAttr(namespace, path string) (*types.FileAttr,
 	defer inode.RUnlock()
 
 	fileAttr := &types.FileAttr{
+		Namespace:   namespace,
 		Path:        path,
 		Type:        inode.Type,
 		Size:        inode.Size,
@@ -428,6 +429,7 @@ func (mm *MetadataManager) ListDirectory(namespace, path string) ([]*types.FileA
 	for i, inode := range inodes {
 		inode.RLock()
 		attrs[i] = &types.FileAttr{
+			Namespace:   namespace,
 			Path:        buildPath(path, inode.Name),
 			Type:        inode.Type,
 			Size:        inode.Size,

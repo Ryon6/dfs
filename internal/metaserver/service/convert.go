@@ -21,8 +21,12 @@ func fileAttrToProto(attr *types.FileAttr) *metaserver.StatInfo {
 	default:
 		fileType = metaserver.FileType_UNKNOWN
 	}
+
 	return &metaserver.StatInfo{
-		Path:    attr.Path,
+		PathInfo: &metaserver.PathInfo{
+			Namespace: attr.Namespace,
+			Path:      attr.Path,
+		},
 		Type:    fileType,
 		Size:    attr.Size,
 		ModTime: attr.ModifyTime.Unix(),
